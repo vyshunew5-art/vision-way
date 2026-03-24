@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Daily Navigator – Vision Way Pro</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+  <div class="stars-bg"></div>
+  <a href="index.html" class="nav-back">← Games</a>
+
+  <main class="page" role="main" style="padding-top:100px">
+    <div style="font-size:2.5rem;margin-bottom:4px">🧭</div>
+    <h2>Daily Navigator</h2>
+    <p>Real-life decision making</p>
+
+    <div class="progress-bar" style="max-width:400px;margin:12px auto">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <p id="q-counter" style="font-size:13px">Situation 1 of 8</p>
+
+    <div class="question-area" id="question-area" aria-live="polite" style="font-size:16px;line-height:1.6">
+      Get ready...
+    </div>
+
+    <div class="choices" id="choices-area" role="group" aria-label="Answer choices"></div>
+
+    <div class="voice-input-area" id="voice-input" aria-live="polite" style="max-width:400px;margin:12px auto">
+      🎤 Say A, B, or C
+    </div>
+
+    <div style="display:flex;gap:12px;justify-content:center;margin-top:16px;flex-wrap:wrap">
+      <button class="btn btn-secondary" style="max-width:160px" onclick="readQuestion()">Repeat</button>
+      <button class="btn btn-primary" style="max-width:160px" id="btn-next" onclick="nextQuestion()" disabled>Next</button>
+    </div>
+  </main>
+
+  <script src="../js/app.js"></script>
+  <script src="../js/waveform.js"></script>
+  <script src="../js/owly.js"></script>
+  <script src="../js/audio.js"></script>
+  <script src="../js/voice.js"></script>
+  <script src="../js/rewards.js"></script>
+
+  <script>
+    const QUESTIONS = [
+      {
+        q: 'You smell smoke in your building. What is the best action?',
+        a: 'Activate the fire alarm and evacuate immediately',
+        choices: ['Ignore it and continue working', 'Activate the fire alarm and evacuate immediately', 'Open windows to let smoke out'],
+        explain: 'Always activate the fire alarm and evacuate immediately. Never ignore smoke — it could be a fire. Use stairs, not elevators. Meet at the designated assembly point.',
+      },
+      {
+        q: 'A stranger online asks for your home address. What do you do?',
+        a: 'Refuse and report the account',
+        choices: ['Share your address', 'Refuse and report the account', 'Give a fake address'],
+        explain: 'Never share personal information like your address with strangers online. Report suspicious accounts to the platform. Your safety is the priority.',
+      },
+      {
+        q: 'You find a wallet with cash and ID on the street. What should you do?',
+        a: 'Hand it to the nearest police station',
+        choices: ['Keep the cash', 'Hand it to the nearest police station', 'Leave it where it is'],
+        explain: 'The right thing to do is hand it to the police. They can identify the owner and return it. This is both ethical and often legally required.',
+      },
+      {
+        q: 'You feel very unwell at work. What is the best action?',
+        a: 'Inform your supervisor and seek medical help',
+        choices: ['Push through and keep working', 'Inform your supervisor and seek medical help', 'Go home without telling anyone'],
+        explain: 'Always inform your supervisor when unwell. Seek medical attention promptly. Working while very ill can worsen your condition and affect others.',
+      },
+      {
+        q: 'You receive an email asking for your bank password. What do you do?',
+        a: 'Delete it and report it as phishing',
+        choices: ['Reply with your password', 'Delete it and report it as phishing', 'Forward it to friends'],
+        explain: 'This is a phishing scam. Banks never ask for passwords via email. Delete it immediately and report it. Never share passwords with anyone.',
+      },
+      {
+        q: 'You witness someone being bullied. What is the best response?',
+        a: 'Support the victim and report to an authority',
+        choices: ['Ignore it', 'Join in', 'Support the victim and report to an authority'],
+        explain: 'Standing up against bullying is important. Support the victim, do not engage with the bully, and report the incident to a teacher, manager, or authority figure.',
+      },
+      {
+        q: 'You are crossing the road. The light is red for pedestrians but no cars are visible. What do you do?',
+        a: 'Wait for the green signal',
+        choices: ['Cross quickly', 'Wait for the green signal', 'Run across'],
+        explain: 'Always wait for the green pedestrian signal. Cars can appear suddenly. Traffic rules exist to protect you — following them is always the safest choice.',
+      },
+      {
+        q: 'You accidentally break something in a shop. What should you do?',
+        a: 'Inform the shopkeeper and offer to pay',
+        choices: ['Walk away quietly', 'Inform the shopkeeper and offer to pay', 'Hide it on a shelf'],
+        explain: 'Taking responsibility is the right thing to do. Inform the shopkeeper, apologize, and offer to pay. Honesty builds trust and is the ethical choice.',
+      },
+    ];
+
+    let current = 0, answered = false, startTime = 0;
+
+    function loadQuestion() {
+      if (current >= QUESTIONS.length) { endGame(); return; }
+      answered = false;
+      document.getElementById('btn-next').disabled = true;
+      const q = QUESTIONS[current];
+      const shuffled = [...q.choices].sort(() => Math.random() - 0.5);
+
+      document.getElementById('q-counter').textContent = `Situation ${current + 1} of ${QUESTIONS.length}`;
+      document.getElementById('progress-fill').style.width = `${(current / QUESTIONS.length) * 100}%`;
+      document.getElementById('question-area').textContent = q.q;
+      document.getElementById('voice-input').textContent = '🎤 Say A, B, or C';
+
+      const labels = ['A', 'B', 'C'];
+      document.getElementById('choices-area').innerHTML = shuffled.map((c, i) => `
+        <button class="choice-btn" data-val="${c.replace(/"/g, '&quot;')}" onclick="checkAnswer(this.dataset.val, this)" aria-label="Option ${labels[i]}: ${c}">
+          <span class="choice-label">${labels[i]}</span> ${c}
+        </button>
+      `).join('');
+
+      startTime = Date.now();
+      readQuestion();
+
+      Voice.init((transcript) => {
+        if (answered) return;
+        const t = transcript.toLowerCase().trim();
+
+        if (t.includes('help') || t.includes('explain')) {
+          AITutor.speak(QUESTIONS[current]?.explain || 'Think about the safest and most responsible action.');
+          return;
+        }
+        if (t.includes('repeat') || t.includes('replay')) { readQuestion(); return; }
+
+        const btns = [...document.querySelectorAll('.choice-btn')];
+        const letterMatch = t.match(/\b(option\s*)?([abc])\b/);
+        if (letterMatch) {
+          const idx = { a: 0, b: 1, c: 2 }[letterMatch[2]];
+          if (btns[idx]) { checkAnswer(btns[idx].dataset.val, btns[idx]); return; }
+        }
+        const btn = btns.find(b => t.includes(b.dataset.val.toLowerCase().substring(0, 12)));
+        if (btn) checkAnswer(btn.dataset.val, btn);
+      });
+      Voice.start();
+    }
+
+    function readQuestion() {
+      const q = QUESTIONS[current];
+      const choices = [...document.querySelectorAll('.choice-btn')].map((b, i) =>
+        `${['A','B','C'][i]}: ${b.textContent.trim().slice(1).trim()}`
+      ).join('. ');
+      Owly.say(`Situation ${current + 1}. ${q.q} Your options are: ${choices}. Say A, B, or C, or say help for guidance.`);
+    }
+
+    function checkAnswer(val, btn) {
+      if (answered || !val) return;
+      answered = true;
+      const q = QUESTIONS[current];
+      const fast = (Date.now() - startTime) < 10000;
+
+      document.querySelectorAll('.choice-btn').forEach(b => {
+        b.classList.add(b.dataset.val === q.a ? 'correct' : 'wrong');
+        b.disabled = true;
+      });
+
+      if (val === q.a) Rewards.correct(fast);
+      else Rewards.wrong(q.explain);
+
+      VW.incrementDaily();
+      document.getElementById('btn-next').disabled = false;
+      setTimeout(() => {
+        if (!window.Owly?.isSpeaking()) VW.announceDailyProgress();
+      }, 2400);
+    }
+
+    function nextQuestion() { current++; loadQuestion(); }
+
+    function endGame() {
+      document.getElementById('question-area').textContent = '🎉 Navigation Complete!';
+      document.getElementById('choices-area').innerHTML = '';
+      document.getElementById('progress-fill').style.width = '100%';
+      document.getElementById('btn-next').textContent = '🏠 Back to Games';
+      document.getElementById('btn-next').disabled = false;
+      document.getElementById('btn-next').onclick = () => VW.navigate('index.html');
+      Owly.say('Outstanding! You navigated all daily situations with wisdom and confidence!');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      VW.state.lives = 3; VW.updateHUD();
+      setTimeout(() => {
+        VW.startDailySession();
+        setTimeout(loadQuestion, 2500);
+      }, 800);
+    });
+  </script>
+</body>
+</html>

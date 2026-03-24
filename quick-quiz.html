@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Quick Quiz – Vision Way Pro</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+  <div class="stars-bg"></div>
+  <a href="index.html" class="nav-back">← Games</a>
+
+  <main class="page" role="main" style="padding-top:100px">
+    <div style="font-size:2.5rem;margin-bottom:4px">📘</div>
+    <h2>Quick Quiz</h2>
+
+    <div class="progress-bar" style="max-width:400px;margin:12px auto">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <p id="q-counter" style="font-size:13px">Question 1 of 10</p>
+
+    <div class="question-area" id="question-area" aria-live="polite">Get ready...</div>
+
+    <div class="choices" id="choices-area" role="group" aria-label="Answer choices"></div>
+
+    <div class="voice-input-area" id="voice-input" aria-live="polite" style="max-width:400px;margin:12px auto">
+      Say A, B, or C
+    </div>
+
+    <div style="display:flex;gap:12px;justify-content:center;margin-top:16px;flex-wrap:wrap">
+      <button class="btn btn-secondary" style="max-width:160px" onclick="readQuestion()">Repeat</button>
+      <button class="btn btn-primary" style="max-width:160px" id="btn-next" onclick="nextQuestion()" disabled>Next</button>
+    </div>
+  </main>
+
+  <script src="../js/app.js"></script>
+  <script src="../js/waveform.js"></script>
+  <script src="../js/owly.js"></script>
+  <script src="../js/audio.js"></script>
+  <script src="../js/voice.js"></script>
+  <script src="../js/rewards.js"></script>
+
+  <script>
+    const QUESTIONS = [
+      { q: 'What is the function of the heart?', a: 'Pump blood throughout the body', choices: ['Filter toxins from blood', 'Pump blood throughout the body', 'Produce red blood cells'], explain: 'The heart is a muscular pump that circulates blood through the body, delivering oxygen and nutrients to every cell.' },
+      { q: 'What causes a solar eclipse?', a: 'The Moon passes between Earth and the Sun', choices: ['Earth passes between Moon and Sun', 'The Moon passes between Earth and the Sun', 'The Sun moves behind Earth'], explain: 'A solar eclipse occurs when the Moon aligns between Earth and the Sun, blocking sunlight from reaching parts of Earth.' },
+      { q: 'Which gas makes up most of Earth\'s atmosphere?', a: 'Nitrogen', choices: ['Oxygen', 'Nitrogen', 'Carbon dioxide'], explain: 'Nitrogen makes up about 78% of Earth\'s atmosphere. Oxygen is about 21%, and other gases make up the rest.' },
+      { q: 'What is the powerhouse of the cell?', a: 'Mitochondria', choices: ['Nucleus', 'Mitochondria', 'Ribosome'], explain: 'Mitochondria produce ATP, the energy currency of the cell, through a process called cellular respiration.' },
+      { q: 'Which law states that for every action there is an equal and opposite reaction?', a: 'Newton\'s Third Law', choices: ['Newton\'s First Law', 'Newton\'s Second Law', 'Newton\'s Third Law'], explain: 'Newton\'s Third Law of Motion: every action force has an equal and opposite reaction force.' },
+      { q: 'What is the main function of white blood cells?', a: 'Fight infection and disease', choices: ['Carry oxygen', 'Fight infection and disease', 'Clot blood'], explain: 'White blood cells are part of the immune system. They identify and destroy pathogens like bacteria and viruses.' },
+      { q: 'What does the ozone layer protect us from?', a: 'Ultraviolet radiation', choices: ['Acid rain', 'Ultraviolet radiation', 'Gravity'], explain: 'The ozone layer in the stratosphere absorbs most of the Sun\'s harmful ultraviolet radiation, protecting life on Earth.' },
+      { q: 'What is photosynthesis?', a: 'Plants converting sunlight into food', choices: ['Plants absorbing water from soil', 'Plants converting sunlight into food', 'Plants releasing carbon dioxide'], explain: 'Photosynthesis is the process where plants use sunlight, water, and CO2 to produce glucose and oxygen.' },
+      { q: 'Which part of the brain controls balance and coordination?', a: 'Cerebellum', choices: ['Cerebrum', 'Cerebellum', 'Brain stem'], explain: 'The cerebellum coordinates voluntary movements, balance, and fine motor skills.' },
+      { q: 'What is the difference between a virus and a bacterium?', a: 'Viruses need a host cell to reproduce; bacteria do not', choices: ['Bacteria are smaller than viruses', 'Viruses need a host cell to reproduce; bacteria do not', 'Viruses can be treated with antibiotics'], explain: 'Bacteria are living single-celled organisms. Viruses are not living — they need to invade a host cell to replicate.' },
+    ];
+
+    let current = 0, answered = false, startTime = 0;
+
+    function loadQuestion() {
+      if (current >= QUESTIONS.length) { endGame(); return; }
+      answered = false;
+      document.getElementById('btn-next').disabled = true;
+      const q = QUESTIONS[current];
+      const shuffled = [...q.choices].sort(() => Math.random() - 0.5);
+
+      document.getElementById('q-counter').textContent = `Question ${current + 1} of ${QUESTIONS.length}`;
+      document.getElementById('progress-fill').style.width = `${(current / QUESTIONS.length) * 100}%`;
+      document.getElementById('question-area').textContent = q.q;
+      document.getElementById('voice-input').textContent = '🎤 Say A, B, or C';
+
+      const labels = ['A', 'B', 'C'];
+      document.getElementById('choices-area').innerHTML = shuffled.map((c, i) => `
+        <button class="choice-btn" data-val="${c}" onclick="checkAnswer('${c}', this)" aria-label="Option ${labels[i]}: ${c}">
+          <span class="choice-label">${labels[i]}</span> ${c}
+        </button>
+      `).join('');
+
+      startTime = Date.now();
+      readQuestion();
+
+      Voice.init((transcript) => {
+        if (answered) return;
+        const t = transcript.toLowerCase().trim();
+
+        if (t.includes('help') || t.includes('explain')) {
+          AITutor.speak(QUESTIONS[current]?.explain || 'Think carefully and choose the best answer.');
+          return;
+        }
+        if (t.includes('repeat') || t.includes('replay')) { readQuestion(); return; }
+
+        const btns = [...document.querySelectorAll('.choice-btn')];
+        const letterMatch = t.match(/\b(option\s*)?([abc])\b/);
+        if (letterMatch) {
+          const idx = { a: 0, b: 1, c: 2 }[letterMatch[2]];
+          if (btns[idx]) { checkAnswer(btns[idx].dataset.val, btns[idx]); return; }
+        }
+        const btn = btns.find(b => t.includes(b.dataset.val.toLowerCase()));
+        if (btn) checkAnswer(btn.dataset.val, btn);
+      });
+      Voice.start();
+    }
+
+    function readQuestion() {
+      const q = QUESTIONS[current];
+      const choices = [...document.querySelectorAll('.choice-btn')].map((b, i) =>
+        `${['A','B','C'][i]}: ${b.textContent.trim().slice(1).trim()}`
+      ).join('. ');
+      Owly.say(`${q.q} ${choices}`);
+    }
+
+    function checkAnswer(val, btn) {
+      if (answered || !val) return;
+      answered = true;
+      const q = QUESTIONS[current];
+      const fast = (Date.now() - startTime) < 8000;
+
+      document.querySelectorAll('.choice-btn').forEach(b => {
+        const bVal = b.textContent.trim().slice(1).trim();
+        b.classList.add(bVal === q.a ? 'correct' : 'wrong');
+        b.disabled = true;
+      });
+
+      if (val === q.a) Rewards.correct(fast);
+      else Rewards.wrong(q.explain);
+
+      VW.incrementDaily();
+      document.getElementById('btn-next').disabled = false;
+      setTimeout(() => {
+        if (!window.Owly?.isSpeaking()) {
+          VW.announceDailyProgress();
+        }
+      }, 2400);
+    }
+
+    function nextQuestion() { current++; loadQuestion(); }
+
+    function endGame() {
+      document.getElementById('question-area').textContent = '🎉 Quiz Complete!';
+      document.getElementById('choices-area').innerHTML = '';
+      document.getElementById('progress-fill').style.width = '100%';
+      document.getElementById('btn-next').textContent = '🏠 Back to Games';
+      document.getElementById('btn-next').disabled = false;
+      document.getElementById('btn-next').onclick = () => VW.navigate('index.html');
+      Owly.say(`Excellent work! You completed the Quick Quiz with ${VW.state.sessionPoints} points!`);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      VW.state.lives = 3; VW.updateHUD();
+      setTimeout(() => {
+        VW.startDailySession();
+        setTimeout(loadQuestion, 2500);
+      }, 800);
+    });
+  </script>
+</body>
+</html>

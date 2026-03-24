@@ -1,103 +1,70 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Vision Way - Learn Beyond Sight</title>
-  <link rel="stylesheet" href="css/style.css"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
-  <style>
-    body { overflow: hidden; cursor: pointer; }
-    #hud, #owly-bubble, #voice-indicator { display: none !important; }
-    #owly-container { opacity: 0 !important; pointer-events: none !important; transition: none !important; }
-    #owly-container.fly { opacity: 1 !important; pointer-events: all !important; }
-    #landing {
-      position: relative; z-index: 1; min-height: 100vh;
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      padding: 0 24px; text-align: center; user-select: none;
-    }
-    .landing-title {
-      font-family: 'Orbitron', sans-serif; font-weight: 900;
-      font-size: clamp(2.8rem, 9vw, 5.5rem); letter-spacing: -1px;
-      line-height: 1; color: #fff; margin-bottom: 10px;
-      opacity: 0; animation: fade-up 0.9s ease 0.2s forwards;
-    }
-    .landing-title span { color: var(--accent3); }
-    .landing-tagline {
-      font-family: 'Inter', sans-serif; font-size: clamp(0.85rem, 2.5vw, 1.05rem);
-      color: var(--muted); letter-spacing: 3px; text-transform: uppercase;
-      margin-bottom: 48px; opacity: 0; animation: fade-up 0.9s ease 0.45s forwards;
-    }
-    #tap-cta {
-      margin-top: 16px; font-size: 13px; letter-spacing: 2.5px;
-      text-transform: uppercase; color: var(--accent3);
-      opacity: 0; animation: fade-up 0.9s ease 0.7s forwards;
-    }
-    #tap-cta.pulse { animation: cta-pulse 1.6s ease-in-out infinite; }
-    @keyframes cta-pulse { 0%,100%{opacity:0.5} 50%{opacity:1} }
-    .landing-glow {
-      position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
-      width: 600px; height: 600px;
-      background: radial-gradient(circle, rgba(109,40,217,0.12) 0%, transparent 70%);
-      pointer-events: none; z-index: 0;
-    }
-  </style>
+  <title>Vision Way Kids</title>
+  <link rel="stylesheet" href="../css/style.css"/>
 </head>
 <body>
   <div class="stars-bg"></div>
-  <div class="landing-glow"></div>
-  <main id="landing" role="main" aria-label="Vision Way landing page">
-    <h1 class="landing-title">Vision <span>Way</span></h1>
-    <p class="landing-tagline">Learn Beyond Sight</p>
-    <p id="tap-cta">Tap anywhere to begin</p>
+  <a href="../mode-select.html" class="nav-back" aria-label="Go back">← Back</a>
+
+  <main class="page" role="main">
+    <div style="font-size:3rem;margin-bottom:8px">👶</div>
+    <h2>Vision Way <span class="title-accent">Kids</span></h2>
+    <p style="margin-bottom:4px">Pick a game to play!</p>
+
+    <div class="game-grid">
+      <button class="btn-game" onclick="go('number-adventure.html')" aria-label="Number Adventure - Math game">
+        <span class="icon">🧮</span>
+        <span>Number Adventure</span>
+      </button>
+      <button class="btn-game" onclick="go('word-wizard.html')" aria-label="Word Wizard - Spelling game">
+        <span class="icon">🔤</span>
+        <span>Word Wizard</span>
+      </button>
+      <button class="btn-game" onclick="go('voice-detective.html')" aria-label="Voice Detective - Riddle guessing game">
+        <span class="icon">🔍</span>
+        <span>Voice Detective</span>
+      </button>
+      <button class="btn-game" onclick="go('mini-explorer.html')" aria-label="Mini Explorer - General knowledge">
+        <span class="icon">🌍</span>
+        <span>Mini Explorer</span>
+      </button>
+      <button class="btn-game" onclick="go('hear-speak.html')" aria-label="Hear and Speak - Pronunciation">
+        <span class="icon">🎵</span>
+        <span>Hear & Speak</span>
+      </button>
+      <button class="btn-game" onclick="VW.navigate('../dashboard.html')" aria-label="View progress dashboard">
+        <span class="icon">📊</span>
+        <span>My Progress</span>
+      </button>
+    </div>
   </main>
-  <script src="js/app.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/waveform.js"></script>
-  <script src="js/owly.js"></script>
+
+  <script src="../js/app.js"></script>
+  <script src="../js/waveform.js"></script>
+  <script src="../js/owly.js"></script>
+  <script src="../js/audio.js"></script>
+  <script src="../js/voice.js"></script>
+
   <script>
-    const WELCOME =
-      "Welcome to Vision Way. " +
-      "I'm Owly, your assistant, and I will guide you through your learning journey. " +
-      "Here, you can learn using your voice through interactive games and activities. " +
-      "Let's begin.";
-    let activated = false;
-    function activate() {
-      if (activated) return;
-      activated = true;
-      document.removeEventListener('click', activate);
-      document.removeEventListener('keydown', onKey);
-      AudioSystem && AudioSystem.unlock();
-      var c = document.getElementById('owly-container');
-      if (c) {
-        c.classList.add('fly');
-        c.style.cssText = 'opacity:0;transform:translateX(calc(-100vw - 120px)) scaleX(-1);transition:none;';
-        void c.offsetWidth;
-        c.style.transition = 'transform 1.0s cubic-bezier(0.22,1,0.36,1), opacity 0.4s ease';
-        c.style.transform  = 'translateX(60px) scaleX(-1)';
-        c.style.opacity    = '1';
-        setTimeout(function() {
-          c.style.transition = 'transform 0.55s cubic-bezier(0.34,1.56,0.64,1)';
-          c.style.transform  = 'translateX(0) scaleX(1)';
-        }, 1050);
-        setTimeout(function() {
-          c.style.cssText = '';
-          c.classList.add('perched');
-        }, 1650);
-      }
-      window.Owly && window.Owly.say(WELCOME, function() {
-        VW.navigate('login.html');
-      });
-    }
-    function onKey(e) { if (e.key === 'Enter' || e.key === ' ') activate(); }
-    document.addEventListener('DOMContentLoaded', function() {
-      setTimeout(function() {
-        document.getElementById('tap-cta').classList.add('pulse');
-      }, 1200);
-      document.addEventListener('click', activate);
-      document.addEventListener('keydown', onKey);
+    function go(page) { VW.navigate(page); }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      setTimeout(() => {
+        Owly.say("Hey! I'm Owly. Pick a game and let's go — just say the name or tap it!");
+        Voice.init(null, (cmd) => {
+          if (cmd.includes('number') || cmd.includes('math')) go('number-adventure.html');
+          else if (cmd.includes('word') || cmd.includes('wizard') || cmd.includes('spell')) go('word-wizard.html');
+          else if (cmd.includes('detective') || cmd.includes('riddle') || cmd.includes('voice detective')) go('voice-detective.html');
+          else if (cmd.includes('explorer') || cmd.includes('general') || cmd.includes('knowledge')) go('mini-explorer.html');
+          else if (cmd.includes('hear') || cmd.includes('speak') || cmd.includes('pronounce')) go('hear-speak.html');
+          else if (cmd.includes('progress') || cmd.includes('dashboard')) VW.navigate('../dashboard.html');
+        });
+        Voice.start();
+      }, 500);
     });
   </script>
 </body>

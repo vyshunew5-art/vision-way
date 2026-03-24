@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Hear & Speak – Vision Way Kids</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+  <div class="stars-bg"></div>
+  <a href="index.html" class="nav-back">← Games</a>
+
+  <main class="page" role="main" style="padding-top:100px">
+    <div style="font-size:2.5rem;margin-bottom:4px">🎵</div>
+    <h2>Hear & Speak</h2>
+    <p>Listen carefully and repeat the word!</p>
+
+    <div class="progress-bar" style="max-width:400px;margin:12px auto">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <p id="q-counter" style="font-size:13px">Round 1 of 8</p>
+
+    <div class="question-area" id="question-area" aria-live="polite" style="font-size:16px;line-height:1.6">
+      Get ready...
+    </div>
+
+    <button class="btn btn-gold" style="margin:16px auto;display:flex;gap:10px" id="btn-listen" onclick="speakWord()" aria-label="Hear the word">
+      🔊 Hear the Word
+    </button>
+
+    <div class="voice-input-area" id="voice-input" aria-live="polite" style="max-width:400px;margin:12px auto">
+      Tap to speak after listening
+    </div>
+
+    <button class="btn btn-green" style="margin:12px auto;display:flex;gap:10px" id="btn-speak" onclick="startSpeaking()" aria-label="Speak now">
+      Speak Now
+    </button>
+
+    <div id="result-area" style="margin:12px 0;font-size:18px;font-weight:700;min-height:30px;text-align:center" aria-live="polite"></div>
+
+    <div style="display:flex;gap:12px;justify-content:center;margin-top:16px;flex-wrap:wrap">
+      <button class="btn btn-secondary" style="max-width:160px" onclick="speakWord()">Replay</button>
+      <button class="btn btn-primary" style="max-width:160px" id="btn-next" onclick="nextQuestion()" disabled>Next</button>
+    </div>
+  </main>
+
+  <script src="../js/app.js"></script>
+  <script src="../js/waveform.js"></script>
+  <script src="../js/owly.js"></script>
+  <script src="../js/audio.js"></script>
+  <script src="../js/voice.js"></script>
+  <script src="../js/rewards.js"></script>
+
+  <script>
+    const LESSON = "Welcome to Hear and Speak! Here is your quick lesson. " +
+      "Pronunciation means saying words correctly. Listen carefully to how each word sounds. " +
+      "Break long words into parts. For example, elephant is el-e-phant. " +
+      "After you hear the word, repeat it clearly. Take your time and speak slowly. " +
+      "Press Hear the Word to listen, then press Speak Now to repeat it.";
+
+    const WORDS = [
+      { word: 'elephant', hint: 'A large grey animal with a trunk', explain: 'E-L-E-P-H-A-N-T. Elephant. Say it slowly: el-e-phant.' },
+      { word: 'beautiful', hint: 'Something that looks very nice', explain: 'B-E-A-U-T-I-F-U-L. Beautiful. Say it: beau-ti-ful.' },
+      { word: 'adventure', hint: 'An exciting journey or experience', explain: 'A-D-V-E-N-T-U-R-E. Adventure. Say it: ad-ven-ture.' },
+      { word: 'knowledge', hint: 'What you learn and know', explain: 'K-N-O-W-L-E-D-G-E. Knowledge. Say it: know-ledge.' },
+      { word: 'wonderful', hint: 'Something amazing and great', explain: 'W-O-N-D-E-R-F-U-L. Wonderful. Say it: won-der-ful.' },
+      { word: 'celebrate', hint: 'To do something fun for a special occasion', explain: 'C-E-L-E-B-R-A-T-E. Celebrate. Say it: cel-e-brate.' },
+      { word: 'important', hint: 'Something that really matters', explain: 'I-M-P-O-R-T-A-N-T. Important. Say it: im-por-tant.' },
+      { word: 'discovery', hint: 'Finding something new', explain: 'D-I-S-C-O-V-E-R-Y. Discovery. Say it: dis-cov-er-y.' },
+    ];
+
+    let current = 0, answered = false, startTime = 0;
+
+    function speakWord() {
+      const w = WORDS[current];
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(w.word);
+      u.rate = 0.65;
+      u.pitch = 1.0;
+      synth.speak(u);
+
+      document.getElementById('question-area').innerHTML = `
+        <div style="font-size:13px;color:var(--muted);margin-bottom:8px">Hint: ${w.hint}</div>
+        <div style="font-size:28px;font-weight:800;letter-spacing:4px;color:var(--accent2)">
+          ${w.word.split('').map(c => `<span style="opacity:0.3">_</span>`).join('')}
+        </div>
+        <div style="font-size:13px;color:var(--muted);margin-top:8px">Listen and repeat!</div>
+      `;
+    }
+
+    function startSpeaking() {
+      if (answered) return;
+      const btn = document.getElementById('btn-speak');
+      const input = document.getElementById('voice-input');
+      btn.textContent = 'Listening...';
+      input.textContent = 'Speak now...';
+      input.classList.add('listening');
+
+      Voice.listenOnce(6000).then(transcript => {
+        btn.textContent = 'Speak Now';
+        input.classList.remove('listening');
+        input.textContent = transcript || '(nothing heard)';
+        if (transcript) evaluateAnswer(transcript);
+        else Owly.say("I didn't hear you. Try again!");
+      });
+    }
+
+    function evaluateAnswer(transcript) {
+      const w = WORDS[current];
+      const heard = transcript.toLowerCase().trim();
+      const target = w.word.toLowerCase();
+      const result = document.getElementById('result-area');
+      answered = true;
+
+      document.getElementById('question-area').innerHTML = `
+        <div style="font-size:13px;color:var(--muted);margin-bottom:8px">The word was:</div>
+        <div style="font-size:32px;font-weight:800;color:var(--accent2)">${w.word}</div>
+      `;
+
+      const similarity = heard.includes(target) || target.includes(heard) ||
+        levenshtein(heard, target) <= 2;
+
+      if (similarity) {
+        result.style.color = 'var(--green)';
+        result.textContent = '✅ Great pronunciation!';
+        Rewards.correct(true);
+      } else {
+        result.style.color = 'var(--red)';
+        result.textContent = `❌ You said: "${heard}"`;
+        Rewards.wrong(w.explain);
+      }
+
+      VW.incrementDaily();
+      document.getElementById('btn-next').disabled = false;
+      setTimeout(() => {
+        if (!window.Owly?.isSpeaking()) VW.announceDailyProgress();
+      }, 2400);
+    }
+
+    function levenshtein(a, b) {
+      const m = a.length, n = b.length;
+      const dp = Array.from({length: m+1}, (_, i) => Array.from({length: n+1}, (_, j) => i === 0 ? j : j === 0 ? i : 0));
+      for (let i = 1; i <= m; i++)
+        for (let j = 1; j <= n; j++)
+          dp[i][j] = a[i-1] === b[j-1] ? dp[i-1][j-1] : 1 + Math.min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]);
+      return dp[m][n];
+    }
+
+    function loadQuestion() {
+      if (current >= WORDS.length) { endGame(); return; }
+      answered = false;
+      document.getElementById('btn-next').disabled = true;
+      document.getElementById('result-area').textContent = '';
+      document.getElementById('voice-input').textContent = 'Tap to speak after listening';
+      document.getElementById('btn-speak').textContent = 'Speak Now';
+
+      const w = WORDS[current];
+      document.getElementById('q-counter').textContent = `Round ${current + 1} of ${WORDS.length}`;
+      document.getElementById('progress-fill').style.width = `${(current / WORDS.length) * 100}%`;
+      document.getElementById('question-area').textContent = `Hint: ${w.hint}`;
+
+      Owly.say(`Listen carefully. I will say a word. Then you repeat it. Press Hear the Word to begin.`);
+    }
+
+    function nextQuestion() { current++; loadQuestion(); }
+
+    function endGame() {
+      document.getElementById('question-area').textContent = '🎉 Hear & Speak Complete!';
+      document.getElementById('btn-next').textContent = '🏠 Back to Games';
+      document.getElementById('btn-next').disabled = false;
+      document.getElementById('btn-next').onclick = () => VW.navigate('index.html');
+      Owly.say('Wonderful speaking! Your pronunciation is getting better every day!');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      VW.state.lives = 3; VW.updateHUD();
+      Voice.init(null, (cmd) => {
+        if (cmd.includes('help') || cmd.includes('explain')) {
+          AITutor.speak(WORDS[current]?.explain || 'Listen carefully and repeat the word clearly.');
+        }
+        if (cmd.includes('repeat') || cmd.includes('replay')) speakWord();
+        if (cmd.includes('next')) { if (!document.getElementById('btn-next').disabled) nextQuestion(); }
+      });
+      Voice.start();
+      setTimeout(() => {
+        Owly.say(LESSON, () => loadQuestion());
+      }, 800);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Word Wizard – Vision Way Kids</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+  <div class="stars-bg"></div>
+  <a href="index.html" class="nav-back">← Games</a>
+
+  <main class="page" role="main" style="padding-top:100px">
+    <div style="font-size:2.5rem;margin-bottom:4px">🔤</div>
+    <h2>Word Wizard</h2>
+
+    <div class="progress-bar" style="max-width:400px;margin:12px auto">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <p id="q-counter" style="font-size:13px">Question 1 of 8</p>
+
+    <div class="question-area" id="question-area" aria-live="polite">Get ready...</div>
+
+    <div class="choices" id="choices-area" role="group" aria-label="Answer choices"></div>
+
+    <div class="voice-input-area" id="voice-input" aria-live="polite" style="max-width:400px;margin:12px auto">
+      Say the correct word
+    </div>
+
+    <div style="display:flex;gap:12px;justify-content:center;margin-top:16px;flex-wrap:wrap">
+      <button class="btn btn-secondary" style="max-width:160px" onclick="readQuestion()">Repeat</button>
+      <button class="btn btn-primary" style="max-width:160px" id="btn-next" onclick="nextQuestion()" disabled>Next</button>
+    </div>
+  </main>
+
+  <script src="../js/app.js"></script>
+  <script src="../js/waveform.js"></script>
+  <script src="../js/owly.js"></script>
+  <script src="../js/audio.js"></script>
+  <script src="../js/voice.js"></script>
+  <script src="../js/rewards.js"></script>
+
+  <script>
+    const LESSON = "Welcome to Word Wizard! Here is your quick lesson. " +
+      "Words have meanings. An ocean is a large body of water. Joyful means very happy. " +
+      "Opposites are words with different meanings, like hot and cold. " +
+      "Synonyms are words with similar meanings, like fast and quick. " +
+      "Listen to each question carefully and say or tap the correct word.";
+
+    const QUESTIONS = [
+      { q: 'Which word means a large body of water?', a: 'ocean', choices: ['ocean', 'desert', 'forest'], explain: 'Ocean means a very large body of salt water. Oceans cover most of the Earth.' },
+      { q: 'Which word means very happy?', a: 'joyful', choices: ['joyful', 'angry', 'tired'], explain: 'Joyful means feeling great happiness. Like when you get a gift!' },
+      { q: 'Which word is the opposite of hot?', a: 'cold', choices: ['warm', 'cold', 'cool'], explain: 'Cold is the opposite of hot. Ice is cold, fire is hot.' },
+      { q: 'Which word means to move very fast?', a: 'sprint', choices: ['walk', 'crawl', 'sprint'], explain: 'Sprint means to run as fast as you can for a short distance.' },
+      { q: 'Which word means a baby dog?', a: 'puppy', choices: ['kitten', 'puppy', 'cub'], explain: 'A puppy is a baby dog. A kitten is a baby cat, and a cub is a baby bear.' },
+      { q: 'Which word means the light from the sun?', a: 'sunshine', choices: ['moonlight', 'sunshine', 'starlight'], explain: 'Sunshine is the light and warmth that comes from the sun during the day.' },
+      { q: 'Which word means to look at something carefully?', a: 'observe', choices: ['ignore', 'observe', 'forget'], explain: 'Observe means to watch or look at something very carefully.' },
+      { q: 'Which word means a place where books are kept?', a: 'library', choices: ['library', 'bakery', 'factory'], explain: 'A library is a place where you can borrow and read books.' },
+    ];
+
+    let current = 0, answered = false, startTime = 0;
+
+    function loadQuestion() {
+      if (current >= QUESTIONS.length) { endGame(); return; }
+      answered = false;
+      document.getElementById('btn-next').disabled = true;
+      const q = QUESTIONS[current];
+      const shuffled = [...q.choices].sort(() => Math.random() - 0.5);
+
+      document.getElementById('q-counter').textContent = `Question ${current + 1} of ${QUESTIONS.length}`;
+      document.getElementById('progress-fill').style.width = `${(current / QUESTIONS.length) * 100}%`;
+      document.getElementById('question-area').textContent = q.q;
+      document.getElementById('voice-input').textContent = '🎤 Say the correct word';
+
+      const labels = ['A', 'B', 'C'];
+      document.getElementById('choices-area').innerHTML = shuffled.map((c, i) => `
+        <button class="choice-btn" onclick="checkAnswer('${c}', this)" aria-label="Option ${labels[i]}: ${c}">
+          <span class="choice-label">${labels[i]}</span> ${c}
+        </button>
+      `).join('');
+
+      startTime = Date.now();
+      readQuestion();
+
+      Voice.init((transcript) => {
+        if (answered) return;
+        const word = transcript.toLowerCase().trim();
+        if (word.includes('help') || word.includes('explain')) {
+          AITutor.speak(QUESTIONS[current]?.explain || 'Listen to the clue and pick the best word.');
+          return;
+        }
+        if (word.includes('repeat') || word.includes('replay')) { readQuestion(); return; }
+        const btn = [...document.querySelectorAll('.choice-btn')].find(b =>
+          b.textContent.trim().slice(1).trim().toLowerCase() === word
+        );
+        if (btn) checkAnswer(word, btn);
+      });
+      Voice.start();
+    }
+
+    function readQuestion() {
+      const q = QUESTIONS[current];
+      const choices = [...document.querySelectorAll('.choice-btn')].map((b, i) =>
+        `${['A','B','C'][i]}: ${b.textContent.trim().slice(1).trim()}`
+      ).join(', ');
+      Owly.say(`${q.q} Options: ${choices}`);
+    }
+
+    function checkAnswer(val, btn) {
+      if (answered) return;
+      answered = true;
+      const q = QUESTIONS[current];
+      const fast = (Date.now() - startTime) < 5000;
+
+      document.querySelectorAll('.choice-btn').forEach(b => {
+        const bVal = b.textContent.trim().slice(1).trim().toLowerCase();
+        b.classList.add(bVal === q.a ? 'correct' : 'wrong');
+        b.disabled = true;
+      });
+
+      if (val.toLowerCase() === q.a) Rewards.correct(fast);
+      else Rewards.wrong(q.explain);
+
+      VW.incrementDaily();
+      document.getElementById('btn-next').disabled = false;
+      setTimeout(() => {
+        if (!window.Owly?.isSpeaking()) {
+          VW.announceDailyProgress();
+        }
+      }, 2400);
+    }
+
+    function nextQuestion() { current++; loadQuestion(); }
+
+    function endGame() {
+      document.getElementById('question-area').textContent = '🎉 Word Wizard Complete!';
+      document.getElementById('choices-area').innerHTML = '';
+      document.getElementById('progress-fill').style.width = '100%';
+      document.getElementById('btn-next').textContent = '🏠 Back to Games';
+      document.getElementById('btn-next').disabled = false;
+      document.getElementById('btn-next').onclick = () => VW.navigate('index.html');
+      Owly.say('Wonderful! You completed Word Wizard! Your vocabulary is growing!');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      VW.state.lives = 3; VW.updateHUD();
+      setTimeout(() => {
+        VW.startDailySession();
+        setTimeout(() => {
+          Owly.say(LESSON, () => loadQuestion());
+        }, 2000);
+      }, 800);
+    });
+  </script>
+</body>
+</html>

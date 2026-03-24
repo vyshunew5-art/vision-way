@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Voice Detective – Vision Way Kids</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <style>
+    .detective-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 4px;
+    }
+    .difficulty-badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .difficulty-badge.easy   { border-color: var(--green); color: var(--green); }
+    .difficulty-badge.medium { border-color: var(--gold);  color: var(--gold);  }
+    .difficulty-badge.hard   { border-color: var(--red);   color: var(--red);   }
+
+    #clue-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      width: 100%;
+      max-width: 480px;
+      margin: 16px auto;
+      min-height: 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .clue-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--accent3);
+    }
+    #clue-text {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    #clue-dots {
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+      margin: 4px 0;
+    }
+    .clue-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--border);
+      transition: background 0.3s;
+    }
+    .clue-dot.used   { background: var(--accent2); }
+    .clue-dot.active { background: var(--accent3); box-shadow: 0 0 6px var(--accent3); }
+
+    #answer-display {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--muted);
+      min-height: 24px;
+      font-style: italic;
+      transition: color 0.3s;
+    }
+    #answer-display.correct { color: var(--green); font-style: normal; font-weight: 700; }
+    #answer-display.wrong   { color: var(--red);   font-style: normal; }
+
+    .state-label {
+      font-size: 12px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      min-height: 18px;
+      transition: color 0.3s;
+    }
+    .state-label.listening { color: var(--green); }
+    .state-label.speaking  { color: var(--accent3); }
+
+    #difficulty-select {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin: 16px 0;
+      flex-wrap: wrap;
+    }
+    .diff-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 20px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text2);
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .diff-btn:hover, .diff-btn.selected { border-color: var(--accent2); color: var(--text); background: var(--card); }
+    .diff-btn.selected { box-shadow: 0 0 10px rgba(139,92,246,0.3); }
+  </style>
+</head>
+<body>
+  <div class="stars-bg"></div>
+  <a href="index.html" class="nav-back" aria-label="Back to games">← Games</a>
+
+  <!-- Difficulty selection screen -->
+  <div id="screen-difficulty">
+    <main class="page" role="main">
+      <div style="font-size:2.5rem;margin-bottom:8px">🔍</div>
+      <h2>Voice Detective</h2>
+      <p style="margin-top:6px">Listen to clues and guess the answer by speaking.</p>
+
+      <div id="difficulty-select" role="group" aria-label="Select difficulty">
+        <button class="diff-btn selected" id="diff-easy"   onclick="selectDiff('easy')"   aria-label="Easy difficulty">Easy</button>
+        <button class="diff-btn"          id="diff-medium" onclick="selectDiff('medium')" aria-label="Medium difficulty">Medium</button>
+        <button class="diff-btn"          id="diff-hard"   onclick="selectDiff('hard')"   aria-label="Hard difficulty">Hard</button>
+      </div>
+
+      <button class="btn btn-primary" style="margin-top:8px" onclick="startGame()" aria-label="Start game" id="btn-start-game">
+        Start Game
+      </button>
+    </main>
+  </div>
+
+  <!-- Game screen -->
+  <div id="screen-game" style="display:none">
+    <main class="page" role="main" style="padding-top:90px">
+      <div class="detective-header">
+        <div style="font-size:2rem">🔍</div>
+        <h2 style="margin:0">Voice Detective</h2>
+        <span class="difficulty-badge" id="diff-badge">Easy</span>
+      </div>
+
+      <div class="progress-bar" style="max-width:480px;margin:10px auto">
+        <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+      </div>
+      <p id="q-counter" style="font-size:13px;margin-bottom:4px">Riddle 1 of 8</p>
+
+      <!-- Clue dots -->
+      <div id="clue-dots" aria-label="Clue progress"></div>
+
+      <!-- Clue box -->
+      <div id="clue-box">
+        <div class="clue-label" id="clue-label">Clue 1</div>
+        <div id="clue-text" aria-live="polite">Get ready...</div>
+      </div>
+
+      <!-- State + answer -->
+      <div class="state-label" id="state-label" aria-live="polite"></div>
+      <div id="answer-display" aria-live="polite"></div>
+
+      <!-- Voice input -->
+      <div class="voice-input-area" id="voice-input"
+        style="max-width:480px;margin:14px auto" aria-live="polite">
+        Say your answer...
+      </div>
+
+      <!-- Controls -->
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap">
+        <button class="btn btn-secondary" style="max-width:130px" onclick="repeatClue()" aria-label="Repeat clue">Repeat</button>
+        <button class="btn btn-secondary" style="max-width:130px" onclick="nextClue()"   aria-label="Next clue" id="btn-next-clue">Next Clue</button>
+        <button class="btn btn-secondary" style="max-width:130px" onclick="getHint()"    aria-label="Get a hint">Hint</button>
+        <button class="btn btn-primary"   style="max-width:130px" onclick="skipRiddle()" aria-label="Skip riddle" id="btn-skip">Skip</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/app.js"></script>
+  <script src="../js/waveform.js"></script>
+  <script src="../js/owly.js"></script>
+  <script src="../js/voice.js"></script>
+  <script src="../js/rewards.js"></script>
+
+  <script>
+  // ── Dataset ──────────────────────────────────────────────────────────────
+  const RIDDLES = {
+    easy: [
+      {
+        answer: 'sun',
+        clues: ['I rise every morning and set every evening.', 'I give light and warmth to the whole world.', 'Without me, plants cannot grow.'],
+        hint: 'Think about what lights up the sky during the day.',
+        explain: 'The Sun is the star at the center of our solar system. It provides light and heat to Earth.'
+      },
+      {
+        answer: 'book',
+        clues: ['I have pages but I am not a notebook.', 'You can read stories and learn from me.', 'Libraries are full of me.'],
+        hint: 'You hold it in your hands and read it.',
+        explain: 'A book contains written or printed pages bound together. Books are one of the greatest sources of knowledge.'
+      },
+      {
+        answer: 'rain',
+        clues: ['I fall from the sky but I am not snow.', 'I make plants grow and fill rivers.', 'You need an umbrella when I come.'],
+        hint: 'It falls from clouds and makes things wet.',
+        explain: 'Rain is water droplets that fall from clouds. It is part of the water cycle and essential for life.'
+      },
+      {
+        answer: 'elephant',
+        clues: ['I am the largest land animal on Earth.', 'I have a long trunk and big ears.', 'I live in Africa and Asia.'],
+        hint: 'Think of the biggest animal you might see at a zoo.',
+        explain: 'Elephants are the largest land animals. They use their trunks to breathe, drink, and pick up objects.'
+      },
+      {
+        answer: 'fire',
+        clues: ['I am hot and I glow in the dark.', 'I can cook your food but also burn things.', 'You need oxygen to keep me alive.'],
+        hint: 'It produces heat and light and can be dangerous.',
+        explain: 'Fire is a chemical reaction that releases heat and light. It requires fuel, oxygen, and heat to burn.'
+      },
+      {
+        answer: 'clock',
+        clues: ['I have hands but I cannot clap.', 'I have a face but no eyes.', 'I tell you something every second.'],
+        hint: 'It hangs on walls and tells you something important.',
+        explain: 'A clock measures and displays time. The hands point to hours and minutes on its face.'
+      },
+      {
+        answer: 'tree',
+        clues: ['I have roots, a trunk, and branches.', 'Birds build nests in me.', 'I produce oxygen for you to breathe.'],
+        hint: 'It grows in the ground and has leaves.',
+        explain: 'Trees are large plants that produce oxygen through photosynthesis and provide habitat for many animals.'
+      },
+      {
+        answer: 'water',
+        clues: ['I have no color, no smell, and no taste.', 'All living things need me to survive.', 'I can be liquid, solid, or gas.'],
+        hint: 'You drink it every day to stay alive.',
+        explain: 'Water is essential for all life. It covers about 71 percent of Earth\'s surface and exists in three states.'
+      },
+    ],
+    medium: [
+      {
+        answer: 'doctor',
+        clues: ['I wear a white coat and work in a hospital.', 'People come to me when they are sick or injured.', 'I use a stethoscope to listen to your heart.'],
+        hint: 'Think of someone who helps you when you are unwell.',
+        explain: 'A doctor is a medical professional trained to diagnose and treat illness and injury.'
+      },
+      {
+        answer: 'library',
+        clues: ['I am a place where you can borrow things for free.', 'You must be quiet inside me.', 'I am full of books, magazines, and knowledge.'],
+        hint: 'It is a public building where you borrow books.',
+        explain: 'A library is a collection of books and resources available for people to read and borrow.'
+      },
+      {
+        answer: 'pilot',
+        clues: ['I sit at the front of an aircraft.', 'I control the speed and direction of flight.', 'I need years of training to do my job.'],
+        hint: 'Think of who flies an airplane.',
+        explain: 'A pilot is trained to operate aircraft. They are responsible for the safety of all passengers on board.'
+      },
+      {
+        answer: 'market',
+        clues: ['I am a place where people buy and sell things.', 'You can find fruits, vegetables, and goods here.', 'I can be indoors or outdoors.'],
+        hint: 'It is a place where you go to buy food and goods.',
+        explain: 'A market is a place where buyers and sellers exchange goods. Markets can be local, national, or global.'
+      },
+      {
+        answer: 'teacher',
+        clues: ['I work in a school or classroom.', 'I help students learn new things every day.', 'I use a board, books, and lessons to do my job.'],
+        hint: 'Think of someone who educates children.',
+        explain: 'A teacher educates students by sharing knowledge, guiding learning, and assessing progress.'
+      },
+      {
+        answer: 'airport',
+        clues: ['Planes take off and land here.', 'You check in your luggage before entering.', 'It has terminals, runways, and control towers.'],
+        hint: 'It is a place where you board airplanes.',
+        explain: 'An airport is a facility where aircraft take off and land. It includes terminals for passengers and runways for planes.'
+      },
+      {
+        answer: 'chef',
+        clues: ['I work in a kitchen professionally.', 'I create recipes and prepare meals.', 'I wear a tall white hat as part of my uniform.'],
+        hint: 'Think of someone who cooks food professionally.',
+        explain: 'A chef is a trained professional cook who prepares food in restaurants, hotels, or other establishments.'
+      },
+      {
+        answer: 'museum',
+        clues: ['I am a building that preserves history and art.', 'You can see ancient artifacts and paintings inside me.', 'School trips often visit me.'],
+        hint: 'It is a place where you see historical objects and art.',
+        explain: 'A museum collects, preserves, and displays objects of historical, scientific, or artistic importance.'
+      },
+    ],
+    hard: [
+      {
+        answer: 'time',
+        clues: ['I cannot be seen or touched, yet I pass constantly.', 'Everyone has the same amount of me each day.', 'Once I am gone, I can never be recovered.'],
+        hint: 'It is measured in seconds, minutes, and hours.',
+        explain: 'Time is the progression of events from the past through the present into the future. It is one of the fundamental dimensions of the universe.'
+      },
+      {
+        answer: 'shadow',
+        clues: ['I follow you everywhere but I have no body.', 'I disappear in the dark.', 'I am created when light is blocked.'],
+        hint: 'It appears when something blocks a light source.',
+        explain: 'A shadow is a dark area formed when an object blocks a source of light. It has the same shape as the object casting it.'
+      },
+      {
+        answer: 'mirror',
+        clues: ['I show you your face but I have no memory.', 'I reverse everything I reflect.', 'Without light, I show you nothing.'],
+        hint: 'You look into it to see yourself.',
+        explain: 'A mirror reflects light to create an image. It reverses images left to right due to the way light bounces off its surface.'
+      },
+      {
+        answer: 'silence',
+        clues: ['I am louder than any sound in an empty room.', 'I am what remains when all noise stops.', 'I cannot be recorded, yet I am always present.'],
+        hint: 'It is the complete absence of sound.',
+        explain: 'Silence is the absence of sound. It is often described as peaceful and is valued in meditation and reflection.'
+      },
+      {
+        answer: 'echo',
+        clues: ['I repeat what you say but I have no voice of my own.', 'I am caused by sound bouncing off a surface.', 'You hear me in mountains and large empty spaces.'],
+        hint: 'It is what you hear when sound bounces back to you.',
+        explain: 'An echo is a reflection of sound that arrives at the listener after the original sound. It occurs when sound waves bounce off surfaces.'
+      },
+      {
+        answer: 'gravity',
+        clues: ['I keep your feet on the ground.', 'I am the reason things fall when dropped.', 'Without me, you would float into space.'],
+        hint: 'It is the force that pulls objects toward Earth.',
+        explain: 'Gravity is a fundamental force of nature that attracts objects with mass toward each other. Earth\'s gravity keeps us on the ground.'
+      },
+      {
+        answer: 'knowledge',
+        clues: ['The more you give me away, the more you have.', 'I grow when you read, listen, and experience.', 'No one can steal me once I am inside your mind.'],
+        hint: 'It is what you gain through learning and experience.',
+        explain: 'Knowledge is information, understanding, and skills acquired through education and experience. Sharing knowledge increases it rather than reducing it.'
+      },
+      {
+        answer: 'dream',
+        clues: ['I happen when you are asleep but feel completely real.', 'I can take you anywhere without moving.', 'Scientists still do not fully understand me.'],
+        hint: 'It happens in your mind while you sleep.',
+        explain: 'A dream is a series of images and sensations occurring in the mind during sleep. Dreams occur during the REM stage of sleep.'
+      },
+    ]
+  };
+
+  // ── State ─────────────────────────────────────────────────────────────────
+  let difficulty = 'easy';
+  let questions  = [];
+  let qIdx       = 0;
+  let clueIdx    = 0;
+  let attempts   = 0;
+  let listening  = false;
+
+  // ── Difficulty select ─────────────────────────────────────────────────────
+  function selectDiff(d) {
+    difficulty = d;
+    ['easy','medium','hard'].forEach(x => {
+      document.getElementById('diff-' + x).classList.toggle('selected', x === d);
+    });
+  }
+
+  function startGame() {
+    questions = [...RIDDLES[difficulty]].sort(() => Math.random() - 0.5);
+    qIdx = 0;
+    document.getElementById('screen-difficulty').style.display = 'none';
+    document.getElementById('screen-game').style.display = 'block';
+    document.getElementById('diff-badge').textContent =
+      difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
+    document.getElementById('diff-badge').className =
+      'difficulty-badge ' + difficulty;
+    VW.state.lives = 3;
+    VW.updateHUD();
+    Owly.say(
+      "Welcome to Voice Detective! I will give you clues one at a time. Listen carefully and say your answer. You can say repeat to hear the clue again, hint for a clue, or skip to move on. Let's begin!",
+      () => loadRiddle()
+    );
+  }
+
+  // ── Load riddle ───────────────────────────────────────────────────────────
+  function loadRiddle() {
+    if (qIdx >= questions.length) { endGame(); return; }
+    clueIdx  = 0;
+    attempts = 0;
+    const q  = questions[qIdx];
+
+    document.getElementById('q-counter').textContent =
+      `Riddle ${qIdx + 1} of ${questions.length}`;
+    document.getElementById('progress-fill').style.width =
+      `${(qIdx / questions.length) * 100}%`;
+    document.getElementById('answer-display').textContent = '';
+    document.getElementById('answer-display').className = '';
+    document.getElementById('voice-input').textContent = 'Say your answer...';
+
+    // Build clue dots
+    const dots = document.getElementById('clue-dots');
+    dots.innerHTML = q.clues.map((_, i) =>
+      `<div class="clue-dot" id="dot-${i}" aria-hidden="true"></div>`
+    ).join('');
+
+    showClue();
+  }
+
+  // ── Show current clue ─────────────────────────────────────────────────────
+  function showClue() {
+    const q = questions[qIdx];
+    const clue = q.clues[clueIdx];
+
+    // Update dots
+    q.clues.forEach((_, i) => {
+      const d = document.getElementById('dot-' + i);
+      if (!d) return;
+      d.className = 'clue-dot' + (i < clueIdx ? ' used' : i === clueIdx ? ' active' : '');
+    });
+
+    document.getElementById('clue-label').textContent = `Clue ${clueIdx + 1}`;
+    document.getElementById('clue-text').textContent  = clue;
+    setStateLabel('speaking');
+
+    Owly.say(`Clue ${clueIdx + 1}. ${clue}`, () => {
+      setStateLabel('listening');
+      startListening();
+    });
+  }
+
+  // ── Listening ─────────────────────────────────────────────────────────────
+  function startListening() {
+    listening = true;
+    Waveform.setListening(true);
+    document.getElementById('voice-input').textContent = 'Listening...';
+    document.getElementById('voice-input').classList.add('listening');
+
+    Voice.init((transcript) => {
+      if (!listening) return;
+      document.getElementById('voice-input').textContent = transcript;
+      evaluateAnswer(transcript);
+    }, (cmd) => {
+      if (cmd.includes('repeat'))  { repeatClue(); return; }
+      if (cmd.includes('hint') || cmd.includes('help')) { getHint(); return; }
+      if (cmd.includes('next clue')) { nextClue(); return; }
+      if (cmd.includes('skip'))    { skipRiddle(); return; }
+      if (cmd.includes('exit'))    { VW.navigate('index.html'); return; }
+    });
+    Voice.start();
+  }
+
+  function stopListening() {
+    listening = false;
+    Voice.stop();
+    Waveform.setListening(false);
+    document.getElementById('voice-input').classList.remove('listening');
+  }
+
+  // ── Evaluate ──────────────────────────────────────────────────────────────
+  function evaluateAnswer(transcript) {
+    const q      = questions[qIdx];
+    const answer = q.answer.toLowerCase();
+    const heard  = transcript.toLowerCase();
+
+    if (!heard || heard.length < 2) return; // ignore noise
+
+    stopListening();
+    attempts++;
+
+    if (heard.includes(answer)) {
+      // Correct
+      document.getElementById('answer-display').textContent = `Correct! The answer is "${q.answer}".`;
+      document.getElementById('answer-display').className   = 'correct';
+      setStateLabel('');
+      Rewards.correct(attempts === 1);
+      AITutor.show(q.explain);
+      VW.incrementDaily();
+      setTimeout(() => {
+        if (!window.Owly?.isSpeaking()) VW.announceDailyProgress();
+      }, 2400);
+      setTimeout(() => { qIdx++; loadRiddle(); }, 3200);
+    } else {
+      // Wrong
+      document.getElementById('answer-display').textContent = `Not quite. Try again.`;
+      document.getElementById('answer-display').className   = 'wrong';
+
+      const hasMoreClues = clueIdx + 1 < q.clues.length;
+
+      if (hasMoreClues) {
+        // Give next clue
+        Owly.say(`Not quite. Here is another clue.`, () => {
+          clueIdx++;
+          showClue();
+        });
+      } else {
+        // Out of clues
+        Rewards.wrong(`The answer was "${q.answer}". ${q.explain}`);
+        document.getElementById('answer-display').textContent =
+          `The answer was "${q.answer}".`;
+        setTimeout(() => { qIdx++; loadRiddle(); }, 3500);
+      }
+    }
+  }
+
+  // ── Controls ──────────────────────────────────────────────────────────────
+  function repeatClue() {
+    stopListening();
+    const clue = questions[qIdx]?.clues[clueIdx];
+    if (!clue) return;
+    setStateLabel('speaking');
+    Owly.say(`Clue ${clueIdx + 1}. ${clue}`, () => {
+      setStateLabel('listening');
+      startListening();
+    });
+  }
+
+  function nextClue() {
+    const q = questions[qIdx];
+    if (!q) return;
+    if (clueIdx + 1 < q.clues.length) {
+      stopListening();
+      clueIdx++;
+      showClue();
+    } else {
+      Owly.say('No more clues. Try your best guess!');
+    }
+  }
+
+  function getHint() {
+    stopListening();
+    const q = questions[qIdx];
+    if (!q) return;
+    setStateLabel('speaking');
+    AITutor.show(q.hint);
+    Owly.say(`Here is a hint. ${q.hint}`, () => {
+      setStateLabel('listening');
+      startListening();
+    });
+  }
+
+  function skipRiddle() {
+    stopListening();
+    const q = questions[qIdx];
+    if (!q) return;
+    Owly.say(`The answer was ${q.answer}. Moving on.`, () => {
+      qIdx++;
+      loadRiddle();
+    });
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function setStateLabel(state) {
+    const el = document.getElementById('state-label');
+    el.className = 'state-label ' + state;
+    el.textContent = state === 'listening' ? 'Listening...' :
+                     state === 'speaking'  ? 'Speaking...'  : '';
+  }
+
+  function endGame() {
+    document.getElementById('screen-game').innerHTML = `
+      <main class="page" role="main">
+        <div style="font-size:3rem;margin-bottom:12px">🔍</div>
+        <h2>Case Closed!</h2>
+        <p style="margin-top:8px">You completed all riddles.</p>
+        <div class="stat-grid" style="margin-top:20px">
+          <div class="stat-card">
+            <div class="stat-val" style="color:var(--gold)">${VW.state.sessionPoints}</div>
+            <div class="stat-lbl">Points Earned</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" style="color:#fb923c">${VW.state.streak}</div>
+            <div class="stat-lbl">Streak</div>
+          </div>
+        </div>
+        <button class="btn btn-primary" style="margin-top:24px" onclick="VW.navigate('index.html')">
+          Back to Games
+        </button>
+      </main>`;
+    Owly.say(`Case closed! You solved all the riddles. Excellent detective work! You earned ${VW.state.sessionPoints} points.`);
+  }
+
+  // ── Boot ──────────────────────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    VW.state.sessionPoints = 0;
+    setTimeout(() => {
+      Owly.say('Voice Detective. Choose your difficulty level and press Start Game, or say easy, medium, or hard.');
+      Voice.init(null, (cmd) => {
+        if (cmd.includes('easy'))   { selectDiff('easy');   }
+        if (cmd.includes('medium')) { selectDiff('medium'); }
+        if (cmd.includes('hard'))   { selectDiff('hard');   }
+        if (cmd.includes('start'))  { startGame(); }
+      });
+      Voice.start();
+    }, 600);
+  });
+  </script>
+</body>
+</html>

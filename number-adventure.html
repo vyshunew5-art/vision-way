@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Number Adventure – Vision Way Kids</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+  <div class="stars-bg"></div>
+  <a href="index.html" class="nav-back" aria-label="Go back to games">← Games</a>
+
+  <main class="page" role="main" style="padding-top:100px">
+    <div style="font-size:2.5rem;margin-bottom:4px">🧮</div>
+    <h2>Number Adventure</h2>
+
+    <div class="progress-bar" style="max-width:400px;margin:12px auto">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <p id="q-counter" style="font-size:13px">Question 1 of 10</p>
+
+    <div class="question-area" id="question-area" aria-live="polite">
+      Get ready...
+    </div>
+
+    <div class="choices" id="choices-area" role="group" aria-label="Answer choices"></div>
+
+    <div class="voice-input-area" id="voice-input" aria-live="polite" style="max-width:400px;margin:12px auto">
+      Say your answer or tap a choice
+    </div>
+
+    <div style="display:flex;gap:12px;justify-content:center;margin-top:16px;flex-wrap:wrap">
+      <button class="btn btn-secondary" style="max-width:160px" onclick="readQuestion()" aria-label="Repeat question">Repeat</button>
+      <button class="btn btn-primary" style="max-width:160px" id="btn-next" onclick="nextQuestion()" aria-label="Next question" disabled>Next</button>
+    </div>
+  </main>
+
+  <script src="../js/app.js"></script>
+  <script src="../js/waveform.js"></script>
+  <script src="../js/owly.js"></script>
+  <script src="../js/audio.js"></script>
+  <script src="../js/voice.js"></script>
+  <script src="../js/rewards.js"></script>
+
+  <script>
+    const LESSON = "Welcome to Number Adventure! Before we start, here is a quick lesson. " +
+      "Addition means putting numbers together. 5 plus 3 equals 8. " +
+      "Subtraction means taking away. 10 minus 4 equals 6. " +
+      "Multiplication means adding groups. 3 times 4 equals 12. " +
+      "Division means sharing equally. 12 divided by 3 equals 4. " +
+      "Now let's practice! Listen to each question and say your answer or tap a choice.";
+
+    const QUESTIONS = [
+      { q: 'If you have 5 apples and add 3 more, how many do you have?', a: 8, choices: [7, 8, 9], explain: 'Let\'s break it down. 5 plus 3 equals 8. Start at 5 and count 3 more: 6, 7, 8.' },
+      { q: 'A bus has 12 seats. 7 are taken. How many seats are empty?', a: 5, choices: [4, 5, 6], explain: '12 minus 7 equals 5. If 7 out of 12 seats are taken, 5 remain empty.' },
+      { q: 'There are 4 boxes with 3 oranges each. How many oranges in total?', a: 12, choices: [10, 12, 14], explain: '4 times 3 equals 12. Four groups of three: 3, 6, 9, 12.' },
+      { q: '18 students are split into 3 equal groups. How many in each group?', a: 6, choices: [5, 6, 7], explain: '18 divided by 3 equals 6. Three equal groups from 18 gives 6 per group.' },
+      { q: 'A shop sells 15 items in the morning and 9 in the afternoon. How many total?', a: 24, choices: [22, 24, 26], explain: '15 plus 9 equals 24. Add the tens: 10 plus 9 is 19, then add 5 more to get 24.' },
+      { q: 'You have 30 coins and spend 13. How many remain?', a: 17, choices: [16, 17, 18], explain: '30 minus 13 equals 17. Count back 13 from 30, or think: 13 plus 17 equals 30.' },
+      { q: 'A rectangle has length 7 and width 4. What is its area?', a: 28, choices: [22, 28, 32], explain: 'Area equals length times width. 7 times 4 equals 28.' },
+      { q: 'If a train travels 60 km per hour, how far in 2 hours?', a: 120, choices: [100, 120, 140], explain: '60 times 2 equals 120. Distance equals speed multiplied by time.' },
+      { q: 'What is 25% of 80?', a: 20, choices: [15, 20, 25], explain: '25% means one quarter. One quarter of 80 is 80 divided by 4, which equals 20.' },
+      { q: 'A number doubled is 36. What is the number?', a: 18, choices: [16, 18, 20], explain: 'If doubled equals 36, divide 36 by 2. 36 divided by 2 equals 18.' },
+    ];
+
+    let current = 0;
+    let answered = false;
+    let startTime = 0;
+
+    function shuffle(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+
+    function loadQuestion() {
+      if (current >= QUESTIONS.length) { endGame(); return; }
+      answered = false;
+      document.getElementById('btn-next').disabled = true;
+      const q = QUESTIONS[current];
+      const shuffled = shuffle(q.choices);
+
+      document.getElementById('q-counter').textContent = `Question ${current + 1} of ${QUESTIONS.length}`;
+      document.getElementById('progress-fill').style.width = `${(current / QUESTIONS.length) * 100}%`;
+      document.getElementById('question-area').textContent = q.q;
+      document.getElementById('voice-input').textContent = '🎤 Say your answer or tap a choice';
+
+      const labels = ['A', 'B', 'C'];
+      document.getElementById('choices-area').innerHTML = shuffled.map((c, i) => `
+        <button class="choice-btn" data-val="${c}" onclick="checkAnswer(${c}, this)" aria-label="Option ${labels[i]}: ${c}">
+          <span class="choice-label">${labels[i]}</span> ${c}
+        </button>
+      `).join('');
+
+      startTime = Date.now();
+      readQuestion();
+
+      Voice.init(null, (transcript) => {
+        if (answered) return;
+        // normalizeNums already converts "eight" → "8" etc.
+        const num = parseInt(transcript.replace(/[^0-9]/g, ''));
+        if (!isNaN(num)) {
+          const btn = [...document.querySelectorAll('.choice-btn')].find(b => parseInt(b.dataset.val) === num);
+          checkAnswer(num, btn || null);
+        }
+        if (transcript.includes('help') || transcript.includes('explain')) {
+          AITutor.speak(QUESTIONS[current]?.explain || 'Think carefully about the numbers.');
+        }
+        if (transcript.includes('repeat') || transcript.includes('replay')) readQuestion();
+      });
+      Voice.start();
+    }
+
+    function readQuestion() {
+      const q = QUESTIONS[current];
+      const choices = [...document.querySelectorAll('.choice-btn')].map((b, i) => `${['A','B','C'][i]}: ${b.textContent.trim().slice(1)}`).join(', ');
+      Owly.say(`${q.q} Your choices are: ${choices}`);
+    }
+
+    function checkAnswer(val, btn) {
+      if (answered) return;
+      answered = true;
+      const q = QUESTIONS[current];
+      const fast = (Date.now() - startTime) < 5000;
+
+      document.querySelectorAll('.choice-btn').forEach(b => {
+        const bVal = parseInt(b.textContent.trim().slice(1));
+        if (bVal === q.a) b.classList.add('correct');
+        else b.classList.add('wrong');
+        b.disabled = true;
+      });
+
+      if (val === q.a) {
+        Rewards.correct(fast);
+      } else {
+        Rewards.wrong(q.explain);
+      }
+
+      // Daily target update
+      VW.incrementDaily();
+      document.getElementById('btn-next').disabled = false;
+      setTimeout(() => {
+        if (!window.Owly?.isSpeaking()) VW.announceDailyProgress();
+      }, 2200);
+    }
+
+    function nextQuestion() {
+      current++;
+      loadQuestion();
+    }
+
+    function endGame() {
+      document.getElementById('question-area').textContent = '🎉 Game Complete!';
+      document.getElementById('choices-area').innerHTML = '';
+      document.getElementById('progress-fill').style.width = '100%';
+      document.getElementById('btn-next').textContent = '🏠 Back to Games';
+      document.getElementById('btn-next').disabled = false;
+      document.getElementById('btn-next').onclick = () => VW.navigate('index.html');
+      Owly.say(`Amazing! You finished Number Adventure! You earned ${VW.state.sessionPoints} points today!`);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      VW.state.lives = 3;
+      VW.updateHUD();
+      setTimeout(() => {
+        VW.startDailySession();
+        setTimeout(() => {
+          Owly.say(LESSON, () => loadQuestion());
+        }, 2000);
+      }, 800);
+    });
+  </script>
+</body>
+</html>

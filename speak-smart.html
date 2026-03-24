@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Speak Smart – Vision Way Pro</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+  <div class="stars-bg"></div>
+  <a href="index.html" class="nav-back">← Games</a>
+
+  <main class="page" role="main" style="padding-top:100px">
+    <div style="font-size:2.5rem;margin-bottom:4px">🗣️</div>
+    <h2>Speak Smart</h2>
+    <p>Practice real-life communication scenarios</p>
+
+    <div class="progress-bar" style="max-width:400px;margin:12px auto">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <p id="q-counter" style="font-size:13px">Scenario 1 of 6</p>
+
+    <div class="question-area" id="scenario-area" aria-live="polite" style="font-size:16px;line-height:1.6">
+      Get ready...
+    </div>
+
+    <div class="voice-input-area" id="voice-input" aria-live="polite" style="max-width:400px;margin:16px auto;min-height:80px">
+      Preparing...
+    </div>
+
+    <div style="max-width:400px;margin:8px auto;display:flex;gap:8px">
+      <input type="text" id="typed-response" placeholder="Or type your response here..."
+        style="flex:1;padding:10px 14px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-family:inherit;font-size:14px"
+        aria-label="Type your response"/>
+      <button class="btn btn-green" style="padding:10px 16px" onclick="submitTyped()">Send</button>
+    </div>
+
+    <div id="feedback-area" style="max-width:400px;margin:0 auto;padding:16px;border-radius:14px;display:none" aria-live="polite"></div>
+
+    <div style="display:flex;gap:12px;justify-content:center;margin-top:16px;flex-wrap:wrap">
+      <button class="btn btn-secondary" style="max-width:160px" onclick="readScenario()">Repeat</button>
+      <button class="btn btn-green" style="max-width:160px" id="btn-speak" onclick="restartListening()">Speak Again</button>
+      <button class="btn btn-primary" style="max-width:160px" id="btn-next" onclick="nextScenario()" disabled>Next</button>
+    </div>
+  </main>
+
+  <script src="../js/app.js"></script>
+  <script src="../js/waveform.js"></script>
+  <script src="../js/owly.js"></script>
+  <script src="../js/audio.js"></script>
+  <script src="../js/voice.js"></script>
+  <script src="../js/rewards.js"></script>
+
+  <script>
+    let current = 0, responded = false;
+
+    const SCENARIOS = [
+      {
+        scenario: 'You need to ask for directions to the nearest hospital. What do you say?',
+        keywords: ['excuse me', 'hospital', 'where', 'please', 'could you', 'help'],
+        ideal: 'Excuse me, could you please tell me where the nearest hospital is?',
+        tip: 'Great responses include a polite opener like "Excuse me", state what you need clearly, and say "please". Being polite increases the chance of getting help.',
+      },
+      {
+        scenario: 'You are calling your boss to say you will be late to work today. What do you say?',
+        keywords: ['sorry', 'late', 'apologize', 'will be', 'reason', 'morning'],
+        ideal: 'Good morning, I\'m sorry to inform you that I will be a bit late today due to [reason]. I will be there as soon as possible.',
+        tip: 'Always apologize, give a brief reason, and reassure them you\'re on your way. Keep it professional and brief.',
+      },
+      {
+        scenario: 'You want to politely disagree with a colleague\'s idea in a meeting. What do you say?',
+        keywords: ['understand', 'however', 'perspective', 'think', 'suggest', 'consider'],
+        ideal: 'I understand your point. However, I think we should also consider another perspective...',
+        tip: 'Acknowledge their idea first, then use "however" or "but" to introduce your view. This shows respect while sharing your opinion.',
+      },
+      {
+        scenario: 'You need to ask a shopkeeper for help finding a product. What do you say?',
+        keywords: ['excuse me', 'looking for', 'help', 'find', 'where', 'please'],
+        ideal: 'Excuse me, could you help me find the [product]? I\'ve been looking but can\'t seem to locate it.',
+        tip: 'Start with "Excuse me" to get attention politely. Describe what you need clearly and thank them for their help.',
+      },
+      {
+        scenario: 'You want to thank someone who helped you. What do you say?',
+        keywords: ['thank', 'grateful', 'appreciate', 'kind', 'helped', 'means'],
+        ideal: 'Thank you so much for your help. I really appreciate your kindness. It means a lot to me.',
+        tip: 'Express genuine gratitude, mention specifically what they did, and say how it made you feel. This makes your thanks more meaningful.',
+      },
+      {
+        scenario: 'You need to introduce yourself at a new job. What do you say?',
+        keywords: ['name', 'hello', 'hi', 'new', 'joining', 'pleased', 'meet', 'work'],
+        ideal: 'Hello everyone, my name is [name]. I\'m the new [role] and I\'m really pleased to meet you all. I look forward to working with you.',
+        tip: 'State your name clearly, your role, express enthusiasm, and show you\'re looking forward to working together. Smile in your voice!',
+      },
+    ];
+
+    function loadScenario() {
+      if (current >= SCENARIOS.length) { endGame(); return; }
+      responded = false;
+      document.getElementById('btn-next').disabled = true;
+      document.getElementById('feedback-area').style.display = 'none';
+      document.getElementById('voice-input').textContent = '🎤 Listening for your response...';
+      document.getElementById('typed-response').value = '';
+
+      const s = SCENARIOS[current];
+      document.getElementById('q-counter').textContent = `Scenario ${current + 1} of ${SCENARIOS.length}`;
+      document.getElementById('progress-fill').style.width = `${(current / SCENARIOS.length) * 100}%`;
+      document.getElementById('scenario-area').textContent = s.scenario;
+
+      readScenario();
+    }
+
+    function readScenario() {
+      Owly.say(SCENARIOS[current].scenario + ' Please respond now, or type your answer below.', () => {
+        // Auto-start listening after Owly finishes reading
+        document.getElementById('voice-input').textContent = '🎤 Listening for your response...';
+        document.getElementById('voice-input').classList.add('listening');
+      });
+    }
+
+    function restartListening() {
+      if (responded) return;
+      document.getElementById('voice-input').textContent = '🎤 Listening for your response...';
+      document.getElementById('voice-input').classList.add('listening');
+      Voice.start();
+    }
+
+    function submitTyped() {
+      const val = document.getElementById('typed-response').value.trim();
+      if (!val || responded) return;
+      document.getElementById('voice-input').classList.remove('listening');
+      document.getElementById('voice-input').textContent = `"${val}"`;
+      evaluateResponse(val);
+    }
+
+    function evaluateResponse(transcript) {
+      responded = true;
+      const s = SCENARIOS[current];
+      const t = transcript.toLowerCase();
+      const matched = s.keywords.filter(k => t.includes(k)).length;
+      const score = Math.round((matched / s.keywords.length) * 100);
+
+      const fb = document.getElementById('feedback-area');
+      fb.style.display = 'block';
+
+      if (score >= 50) {
+        fb.style.background = 'rgba(16,185,129,0.1)';
+        fb.style.border = '1px solid var(--green)';
+        fb.innerHTML = `
+          <div style="color:var(--green);font-weight:700;margin-bottom:8px">✅ Good response! (${score}% match)</div>
+          <div style="font-size:14px;color:var(--muted)">Ideal: "${s.ideal}"</div>
+          <div style="font-size:13px;color:var(--text);margin-top:8px">💡 ${s.tip}</div>
+        `;
+        Rewards.correct();
+        Owly.say(`Good response! ${s.tip}`);
+      } else {
+        fb.style.background = 'rgba(239,68,68,0.1)';
+        fb.style.border = '1px solid var(--red)';
+        fb.innerHTML = `
+          <div style="color:var(--red);font-weight:700;margin-bottom:8px">Try to be more specific</div>
+          <div style="font-size:14px;color:var(--muted)">Better: "${s.ideal}"</div>
+          <div style="font-size:13px;color:var(--text);margin-top:8px">💡 ${s.tip}</div>
+        `;
+        Rewards.wrong(s.tip);
+      }
+
+      VW.incrementDaily();
+      document.getElementById('btn-next').disabled = false;
+      setTimeout(() => {
+        if (!window.Owly?.isSpeaking()) VW.announceDailyProgress();
+      }, 2800);
+    }
+
+    function nextScenario() { current++; loadScenario(); }
+
+    function endGame() {
+      document.getElementById('scenario-area').textContent = '🎉 Speak Smart Complete!';
+      document.getElementById('feedback-area').style.display = 'none';
+      document.getElementById('btn-next').textContent = '🏠 Back to Games';
+      document.getElementById('btn-next').disabled = false;
+      document.getElementById('btn-next').onclick = () => VW.navigate('index.html');
+      Owly.say('Excellent communication practice! Your speaking skills are improving every day!');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      VW.state.lives = 3; VW.updateHUD();
+
+      Voice.init((transcript) => {
+        if (responded) return;
+        const t = transcript.toLowerCase().trim();
+
+        if (t.includes('help') || t.includes('explain')) {
+          AITutor.speak(SCENARIOS[current]?.tip || 'Be polite, clear, and specific in your response.');
+          return;
+        }
+        if (t.includes('repeat') || t.includes('replay')) { readScenario(); return; }
+        if (t.includes('next')) { if (!document.getElementById('btn-next').disabled) nextScenario(); return; }
+
+        // Any other speech is treated as the user's response
+        if (t.length > 3 && !window.Owly?.isSpeaking()) {
+          document.getElementById('voice-input').classList.remove('listening');
+          document.getElementById('voice-input').textContent = `"${transcript}"`;
+          evaluateResponse(transcript);
+        }
+      });
+      Voice.start();
+
+      setTimeout(() => {
+        VW.startDailySession();
+        setTimeout(loadScenario, 2500);
+      }, 800);
+
+      // Allow Enter key to submit typed response
+      document.getElementById('typed-response').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitTyped();
+      });
+    });
+  </script>
+</body>
+</html>

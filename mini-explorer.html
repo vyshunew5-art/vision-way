@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mini Explorer – Vision Way Kids</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+  <div class="stars-bg"></div>
+  <a href="index.html" class="nav-back">← Games</a>
+
+  <main class="page" role="main" style="padding-top:100px">
+    <div style="font-size:2.5rem;margin-bottom:4px">🌍</div>
+    <h2>Mini Explorer</h2>
+
+    <div class="progress-bar" style="max-width:400px;margin:12px auto">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <p id="q-counter" style="font-size:13px">Question 1 of 10</p>
+
+    <div class="question-area" id="question-area" aria-live="polite">Get ready...</div>
+
+    <div class="choices" id="choices-area" role="group" aria-label="Answer choices"></div>
+
+    <div class="voice-input-area" id="voice-input" aria-live="polite" style="max-width:400px;margin:12px auto">
+      Say your answer
+    </div>
+
+    <div style="display:flex;gap:12px;justify-content:center;margin-top:16px;flex-wrap:wrap">
+      <button class="btn btn-secondary" style="max-width:160px" onclick="readQuestion()">Repeat</button>
+      <button class="btn btn-primary" style="max-width:160px" id="btn-next" onclick="nextQuestion()" disabled>Next</button>
+    </div>
+  </main>
+
+  <script src="../js/app.js"></script>
+  <script src="../js/waveform.js"></script>
+  <script src="../js/owly.js"></script>
+  <script src="../js/audio.js"></script>
+  <script src="../js/voice.js"></script>
+  <script src="../js/rewards.js"></script>
+
+  <script>
+    const LESSON = "Welcome to Mini Explorer! Here is your quick lesson. " +
+      "Our world is amazing. Earth is the third planet from the Sun and the only one with life. " +
+      "There are 7 continents and 5 oceans. Animals, plants, and people all share this planet. " +
+      "A triangle has 3 sides. Paris is the capital of France. Humans breathe oxygen. " +
+      "Now let's explore! Listen to each question and say or tap your answer.";
+
+    const QUESTIONS = [
+      { q: 'Which planet do we live on?', a: 'Earth', choices: ['Mars', 'Earth', 'Jupiter'], explain: 'We live on Earth, the third planet from the Sun. Earth is the only planet known to have life.' },
+      { q: 'How many continents are there on Earth?', a: '7', choices: ['5', '6', '7'], explain: 'There are 7 continents: Africa, Antarctica, Asia, Australia, Europe, North America, and South America.' },
+      { q: 'What is the largest ocean?', a: 'Pacific', choices: ['Atlantic', 'Pacific', 'Indian'], explain: 'The Pacific Ocean is the largest ocean, covering more than 30% of Earth\'s surface.' },
+      { q: 'Which animal is the tallest in the world?', a: 'Giraffe', choices: ['Elephant', 'Giraffe', 'Horse'], explain: 'The giraffe is the tallest animal, with a neck that can be up to 6 feet long!' },
+      { q: 'What do plants need to make food?', a: 'Sunlight', choices: ['Moonlight', 'Sunlight', 'Starlight'], explain: 'Plants use sunlight, water, and carbon dioxide to make food through photosynthesis.' },
+      { q: 'How many colors are in a rainbow?', a: '7', choices: ['5', '6', '7'], explain: 'A rainbow has 7 colors: Red, Orange, Yellow, Green, Blue, Indigo, and Violet.' },
+      { q: 'What is the capital of France?', a: 'Paris', choices: ['London', 'Paris', 'Rome'], explain: 'Paris is the capital city of France. It is famous for the Eiffel Tower.' },
+      { q: 'Which gas do humans breathe in?', a: 'Oxygen', choices: ['Oxygen', 'Carbon dioxide', 'Nitrogen'], explain: 'Humans breathe in oxygen and breathe out carbon dioxide.' },
+      { q: 'What is the fastest land animal?', a: 'Cheetah', choices: ['Lion', 'Cheetah', 'Horse'], explain: 'The cheetah is the fastest land animal, reaching speeds up to 70 miles per hour!' },
+      { q: 'How many sides does a triangle have?', a: '3', choices: ['3', '4', '5'], explain: 'A triangle has 3 sides and 3 angles. Tri means three!' },
+    ];
+
+    let current = 0, answered = false, startTime = 0;
+
+    function loadQuestion() {
+      if (current >= QUESTIONS.length) { endGame(); return; }
+      answered = false;
+      document.getElementById('btn-next').disabled = true;
+      const q = QUESTIONS[current];
+      const shuffled = [...q.choices].sort(() => Math.random() - 0.5);
+
+      document.getElementById('q-counter').textContent = `Question ${current + 1} of ${QUESTIONS.length}`;
+      document.getElementById('progress-fill').style.width = `${(current / QUESTIONS.length) * 100}%`;
+      document.getElementById('question-area').textContent = q.q;
+      document.getElementById('voice-input').textContent = '🎤 Say your answer';
+
+      const labels = ['A', 'B', 'C'];
+      document.getElementById('choices-area').innerHTML = shuffled.map((c, i) => `
+        <button class="choice-btn" onclick="checkAnswer('${c}', this)" aria-label="Option ${labels[i]}: ${c}">
+          <span class="choice-label">${labels[i]}</span> ${c}
+        </button>
+      `).join('');
+
+      startTime = Date.now();
+      readQuestion();
+
+      Voice.init((transcript) => {
+        if (answered) return;
+        const t = transcript.toLowerCase();
+        if (t.includes('help') || t.includes('explain')) {
+          AITutor.speak(QUESTIONS[current]?.explain || 'Think about what you know and pick the best answer.');
+          return;
+        }
+        if (t.includes('repeat') || t.includes('replay')) { readQuestion(); return; }
+        const btn = [...document.querySelectorAll('.choice-btn')].find(b =>
+          t.includes(b.textContent.trim().slice(1).trim().toLowerCase())
+        );
+        if (btn) checkAnswer(btn.textContent.trim().slice(1).trim(), btn);
+      });
+      Voice.start();
+    }
+
+    function readQuestion() {
+      const q = QUESTIONS[current];
+      const choices = [...document.querySelectorAll('.choice-btn')].map((b, i) =>
+        `${['A','B','C'][i]}: ${b.textContent.trim().slice(1).trim()}`
+      ).join(', ');
+      Owly.say(`${q.q} Options: ${choices}`);
+    }
+
+    function checkAnswer(val, btn) {
+      if (answered) return;
+      answered = true;
+      const q = QUESTIONS[current];
+      const fast = (Date.now() - startTime) < 5000;
+
+      document.querySelectorAll('.choice-btn').forEach(b => {
+        const bVal = b.textContent.trim().slice(1).trim();
+        b.classList.add(bVal === q.a ? 'correct' : 'wrong');
+        b.disabled = true;
+      });
+
+      if (val === q.a) Rewards.correct(fast);
+      else Rewards.wrong(q.explain);
+
+      VW.incrementDaily();
+      document.getElementById('btn-next').disabled = false;
+      setTimeout(() => {
+        if (!window.Owly?.isSpeaking()) {
+          VW.announceDailyProgress();
+        }
+      }, 2400);
+    }
+
+    function nextQuestion() { current++; loadQuestion(); }
+
+    function endGame() {
+      document.getElementById('question-area').textContent = '🎉 Exploration Complete!';
+      document.getElementById('choices-area').innerHTML = '';
+      document.getElementById('progress-fill').style.width = '100%';
+      document.getElementById('btn-next').textContent = '🏠 Back to Games';
+      document.getElementById('btn-next').disabled = false;
+      document.getElementById('btn-next').onclick = () => VW.navigate('index.html');
+      Owly.say('Incredible! You are a true Mini Explorer! The world holds no secrets from you!');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      VW.state.lives = 3; VW.updateHUD();
+      setTimeout(() => {
+        VW.startDailySession();
+        setTimeout(() => {
+          Owly.say(LESSON, () => loadQuestion());
+        }, 2000);
+      }, 800);
+    });
+  </script>
+</body>
+</html>

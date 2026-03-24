@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sound Safari – Vision Way Kids</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+  <div class="stars-bg"></div>
+  <a href="index.html" class="nav-back" aria-label="Back to games">← Games</a>
+
+  <main class="page" role="main" style="padding-top:100px">
+    <div style="font-size:2.5rem;margin-bottom:4px">🐾</div>
+    <h2>Sound Safari</h2>
+    <p>Listen to the sound and identify it!</p>
+
+    <div class="progress-bar" style="max-width:400px;margin:12px auto">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <p id="q-counter" style="font-size:13px">Round 1 of 8</p>
+
+    <!-- Play button -->
+    <button class="btn btn-gold" id="btn-play" style="margin:20px auto;display:flex;gap:10px;align-items:center"
+      onclick="playSound()" aria-label="Play animal sound">
+      ▶ Play Sound
+    </button>
+
+    <!-- Status -->
+    <p id="sound-status" style="font-size:13px;color:var(--muted);min-height:20px;margin-bottom:8px" aria-live="polite"></p>
+
+    <div class="choices" id="choices-area" role="group" aria-label="Answer choices"></div>
+
+    <div class="voice-input-area" id="voice-input" aria-live="polite" style="max-width:400px;margin:12px auto">
+      Say the animal name or tap a choice
+    </div>
+
+    <div style="display:flex;gap:12px;justify-content:center;margin-top:16px;flex-wrap:wrap">
+      <button class="btn btn-secondary" style="max-width:160px" onclick="playSound()" aria-label="Replay sound">
+        Replay
+      </button>
+      <button class="btn btn-primary" style="max-width:160px" id="btn-next" onclick="nextQuestion()" disabled aria-label="Next question">
+        Next
+      </button>
+    </div>
+  </main>
+
+  <script src="../js/app.js"></script>
+  <script src="../js/waveform.js"></script>
+  <script src="../js/owly.js"></script>
+  <script src="../js/audio.js"></script>
+  <script src="../js/voice.js"></script>
+  <script src="../js/rewards.js"></script>
+
+  <script>
+    const LESSON = "Welcome to Sound Safari! Here is your quick lesson. " +
+      "Every animal makes a unique sound. A lion roars. A dog barks. A cat meows. " +
+      "A bird chirps. An elephant trumpets. A frog croaks. A cow moos. A duck quacks. " +
+      "Listen carefully to each sound and name the animal. Press Play Sound to hear it, then say or tap your answer.";
+
+    const QUESTIONS = [
+      { sound: 'lion',     choices: ['Lion', 'Dog', 'Cat'],      explain: 'That was a lion roaring. Lions roar loudly to communicate with their pride and warn rivals.' },
+      { sound: 'dog',      choices: ['Cat', 'Dog', 'Bird'],      explain: 'That was a dog barking. Dogs bark to alert their owners or when they are excited.' },
+      { sound: 'cat',      choices: ['Cat', 'Frog', 'Cow'],      explain: 'That was a cat meowing. Cats meow mainly to communicate with humans.' },
+      { sound: 'bird',     choices: ['Duck', 'Bird', 'Frog'],    explain: 'That was a bird chirping. Birds sing to attract mates and mark their territory.' },
+      { sound: 'elephant', choices: ['Elephant', 'Cow', 'Lion'], explain: 'That was an elephant trumpeting. Elephants use this sound to communicate over long distances.' },
+      { sound: 'frog',     choices: ['Frog', 'Bird', 'Duck'],    explain: 'That was a frog croaking. Frogs croak especially at night near water.' },
+      { sound: 'cow',      choices: ['Cow', 'Elephant', 'Dog'],  explain: 'That was a cow mooing. Cows moo to communicate with their calves.' },
+      { sound: 'duck',     choices: ['Duck', 'Cat', 'Bird'],     explain: 'That was a duck quacking. Ducks quack to stay in contact with their flock.' },
+    ];
+
+    let current = 0, answered = false, startTime = 0;
+
+    function setStatus(msg) {
+      document.getElementById('sound-status').textContent = msg;
+    }
+
+    function playSound() {
+      const q = QUESTIONS[current];
+      setStatus('Playing...');
+      document.getElementById('btn-play').disabled = true;
+
+      AudioSystem.playAnimal(q.sound)
+        .then(() => {
+          setStatus('What animal was that?');
+          document.getElementById('btn-play').disabled = false;
+        })
+        .catch(() => {
+          setStatus('Audio could not play. Please try again.');
+          document.getElementById('btn-play').disabled = false;
+          Owly.say('Audio could not play. Please tap Replay to try again.');
+        });
+    }
+
+    function loadQuestion() {
+      if (current >= QUESTIONS.length) { endGame(); return; }
+      answered = false;
+      document.getElementById('btn-next').disabled = true;
+      document.getElementById('btn-play').disabled = false;
+      setStatus('Press Play Sound to hear the animal.');
+
+      const q = QUESTIONS[current];
+      const shuffled = [...q.choices].sort(() => Math.random() - 0.5);
+
+      document.getElementById('q-counter').textContent = `Round ${current + 1} of ${QUESTIONS.length}`;
+      document.getElementById('progress-fill').style.width = `${(current / QUESTIONS.length) * 100}%`;
+      document.getElementById('voice-input').textContent = 'Say the animal name or tap a choice';
+
+      const labels = ['A', 'B', 'C'];
+      document.getElementById('choices-area').innerHTML = shuffled.map((c, i) => `
+        <button class="choice-btn" onclick="checkAnswer('${c.toLowerCase()}', this)"
+          aria-label="Option ${labels[i]}: ${c}">
+          <span class="choice-label">${labels[i]}</span> ${c}
+        </button>
+      `).join('');
+
+      startTime = Date.now();
+
+      // Register replay voice command for this page
+      document.addEventListener('vw:replay', playSound, { once: true });
+
+      Owly.say('Listen carefully. Press Play Sound, then say the animal name.', () => {
+        setTimeout(playSound, 300);
+      });
+
+      Voice.init((transcript) => {
+        if (answered) return;
+        const word = transcript.toLowerCase().trim();
+        if (word.includes('replay') || word.includes('again') || word.includes('repeat')) {
+          playSound(); return;
+        }
+        if (word.includes('help') || word.includes('explain')) {
+          AITutor.speak(QUESTIONS[current]?.explain || 'Listen carefully to the sound and name the animal.');
+          return;
+        }
+        const btn = [...document.querySelectorAll('.choice-btn')].find(b =>
+          word.includes(b.textContent.trim().slice(1).trim().toLowerCase())
+        );
+        if (btn) checkAnswer(btn.textContent.trim().slice(1).trim().toLowerCase(), btn);
+      });
+      Voice.start();
+    }
+
+    function checkAnswer(val, btn) {
+      if (answered) return;
+      answered = true;
+      const q = QUESTIONS[current];
+      const fast = (Date.now() - startTime) < 7000;
+
+      document.querySelectorAll('.choice-btn').forEach(b => {
+        const bVal = b.textContent.trim().slice(1).trim().toLowerCase();
+        b.classList.add(bVal === q.sound ? 'correct' : 'wrong');
+        b.disabled = true;
+      });
+
+      if (val === q.sound) Rewards.correct(fast);
+      else Rewards.wrong(q.explain);
+
+      VW.incrementDaily();
+      document.getElementById('btn-next').disabled = false;
+      setTimeout(() => {
+        if (!window.Owly?.isSpeaking()) VW.announceDailyProgress();
+      }, 2400);
+    }
+
+    function nextQuestion() { current++; loadQuestion(); }
+
+    function endGame() {
+      document.getElementById('choices-area').innerHTML = `<div class="question-area">Safari Complete!</div>`;
+      document.getElementById('progress-fill').style.width = '100%';
+      document.getElementById('btn-play').style.display = 'none';
+      document.getElementById('btn-next').textContent = 'Back to Games';
+      document.getElementById('btn-next').disabled = false;
+      document.getElementById('btn-next').onclick = () => VW.navigate('index.html');
+      Owly.say('Fantastic! You completed Sound Safari! You know your animals well!');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      VW.state.lives = 3;
+      VW.updateHUD();
+      AudioSystem.unlock().then(() => {
+        VW.startDailySession();
+        setTimeout(() => {
+          Owly.say(LESSON, () => loadQuestion());
+        }, 2000);
+      });
+    });
+  </script>
+</body>
+</html>
