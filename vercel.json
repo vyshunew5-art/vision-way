@@ -1,0 +1,27 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "vision-way-server/server.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "vision-way/**",
+      "use": "@vercel/static"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "vision-way-server/server.js"
+    },
+    {
+      "src": "/(.*\\.(html|css|js|png|jpg|svg|ico|woff2?))",
+      "dest": "vision-way/$1"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "vision-way/$1"
+    }
+  ]
+}

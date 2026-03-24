@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Choose Mode – Vision Way</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      width: 100%;
+      max-width: 520px;
+      margin: 28px auto 0;
+    }
+    .mode-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 32px 20px;
+      cursor: pointer;
+      transition: all 0.22s;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+    .mode-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.22s;
+      border-radius: var(--radius-lg);
+    }
+    .mode-card.child-card::before { background: radial-gradient(circle at 50% 0%, rgba(139,92,246,0.15), transparent 70%); }
+    .mode-card.adult-card::before { background: radial-gradient(circle at 50% 0%, rgba(59,130,246,0.15), transparent 70%); }
+    .mode-card:hover::before, .mode-card:focus-visible::before { opacity: 1; }
+    .mode-card:hover, .mode-card:focus-visible {
+      border-color: var(--accent2);
+      transform: translateY(-4px);
+      box-shadow: 0 8px 32px rgba(109,40,217,0.25);
+      outline: none;
+    }
+    .mode-card.adult-card:hover { border-color: var(--blue); box-shadow: 0 8px 32px rgba(59,130,246,0.2); }
+
+    .mode-icon { font-size: 42px; }
+    .mode-title { font-size: 17px; font-weight: 700; color: var(--text); }
+    .mode-desc  { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+    /* Mode feature list */
+    .mode-features {
+      list-style: none;
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+      width: 100%;
+    }
+    .mode-features li {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mode-features li::before { content: '›'; color: var(--accent3); font-weight: 700; }
+    .adult-card .mode-features li::before { color: var(--blue); }
+
+    /* Owly speech bubble on page */
+    #owly-speech {
+      max-width: 520px;
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text2);
+      line-height: 1.7;
+      text-align: center;
+      min-height: 56px;
+      margin-bottom: 4px;
+      transition: border-color 0.3s;
+    }
+    #owly-speech.speaking { border-color: var(--accent3); }
+
+    #voice-prompt {
+      font-size: 12px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      min-height: 18px;
+      transition: color 0.3s;
+      margin-bottom: 0;
+    }
+    #voice-prompt.listening { color: var(--green); }
+
+    @media (max-width: 500px) {
+      .mode-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stars-bg"></div>
+
+  <main class="page" role="main" style="padding-top:60px">
+    <h2 style="margin-bottom:6px">Choose Your Path</h2>
+
+    <!-- Owly speaks — no text box needed -->
+    <p id="voice-prompt" aria-live="polite" style="margin-bottom:0"></p>
+
+    <div class="mode-grid">
+      <!-- Child Mode -->
+      <button class="mode-card child-card" id="btn-child"
+              onclick="selectMode('child')"
+              aria-label="Child Mode — fun learning games for kids">
+        <div class="mode-icon">👶</div>
+        <div class="mode-title">Child Mode</div>
+        <div class="mode-desc">Vision Way Kids</div>
+        <ul class="mode-features">
+          <li>Number Adventure</li>
+          <li>Word Wizard</li>
+          <li>Voice Detective</li>
+          <li>Mini Explorer</li>
+          <li>Hear &amp; Speak</li>
+        </ul>
+      </button>
+
+      <!-- Adult Mode -->
+      <button class="mode-card adult-card" id="btn-adult"
+              onclick="selectMode('adult')"
+              aria-label="Adult Mode — real-world skills for adults">
+        <div class="mode-icon">🧑</div>
+        <div class="mode-title">Adult Mode</div>
+        <div class="mode-desc">Vision Way Pro</div>
+        <ul class="mode-features">
+          <li>Quick Quiz</li>
+          <li>Speak Smart</li>
+          <li>Daily Navigator</li>
+        </ul>
+      </button>
+    </div>
+
+
+  </main>
+
+  <script src="js/app.js"></script>
+  <script src="js/waveform.js"></script>
+  <script src="js/owly.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/voice.js"></script>
+
+  <script>
+    const voicePrompt = document.getElementById('voice-prompt');
+    let repromptTimer = null;
+
+    function setPrompt(text, cls = '') {
+      voicePrompt.textContent = text;
+      voicePrompt.className   = cls;
+    }
+
+    function clearReprompt() {
+      clearTimeout(repromptTimer);
+    }
+
+    function scheduleReprompt() {
+      clearReprompt();
+      repromptTimer = setTimeout(() => {
+        if (!Owly.isSpeaking()) {
+          Owly.say(
+            "I'm listening. You can say Child Mode or Adult Mode.",
+            () => scheduleReprompt()
+          );
+        }
+      }, 7000);
+    }
+
+    function selectMode(mode) {
+      clearReprompt();
+      Voice.stop();
+      VW.state.user.mode = mode;
+      VW.save();
+      if (VW.state.user._id || VW.state.user.id) {
+        API.setMode(VW.state.user._id || VW.state.user.id, mode);
+      }
+      const dest = mode === 'child' ? 'child/index.html' : 'adult/index.html';
+      const msg  = mode === 'child'
+        ? "Child Mode selected. Let's learn and play."
+        : "Adult Mode selected. Let's build real-world skills.";
+      Owly.say(msg, () => VW.navigate(dest));
+    }
+
+    function startListening() {
+      setPrompt('Listening — say Child Mode or Adult Mode', 'listening');
+      Voice.init(null, (cmd) => {
+        if (cmd.includes('child') || cmd.includes('kid'))              { clearReprompt(); selectMode('child'); }
+        else if (cmd.includes('adult') || cmd.includes('grown'))       { clearReprompt(); selectMode('adult'); }
+        else if (cmd.includes('dashboard') || cmd.includes('progress')){ clearReprompt(); VW.navigate('dashboard.html'); }
+      });
+      Voice.start();
+      scheduleReprompt();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // Check if coming from login — prepend greeting
+      const greeting = sessionStorage.getItem('vw_login_greeting') || '';
+      sessionStorage.removeItem('vw_login_greeting');
+
+      const MODE_INTRO =
+        "You can choose between two modes. " +
+        "Child Mode is designed with interactive learning games like quizzes, word activities, and fun challenges. " +
+        "Adult Mode includes advanced learning, real-world scenarios, and problem-solving activities. " +
+        "You can say Child Mode or Adult Mode, or tap to select.";
+
+      const fullSpeech = greeting
+        ? `${greeting} Welcome. I will guide you through everything step by step. ${MODE_INTRO}`
+        : MODE_INTRO;
+
+      // Small delay to let Owly fly-in complete
+      setTimeout(() => {
+        setPrompt('Speaking...');
+        Owly.say(fullSpeech, () => startListening());
+      }, 400);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login – Vision Way</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    body { overflow: hidden; }
+
+    .login-wrap {
+      display: flex;
+      min-height: 100vh;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── Left branding panel ── */
+    .login-left {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 40px;
+      background: linear-gradient(145deg, #0d0d22 0%, #1a0a3c 60%, #0d0d22 100%);
+      border-right: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+    .login-left::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at 50% 40%, rgba(109,40,217,0.18) 0%, transparent 65%);
+      pointer-events: none;
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(60px);
+      pointer-events: none;
+      opacity: 0.22;
+    }
+    .orb-1 { width: 260px; height: 260px; background: #6d28d9; top: -60px; left: -60px; animation: orb-drift 8s ease-in-out infinite; }
+    .orb-2 { width: 180px; height: 180px; background: #a78bfa; bottom: 40px; right: -40px; animation: orb-drift 11s ease-in-out infinite reverse; }
+    .orb-3 { width: 120px; height: 120px; background: #f59e0b; bottom: 120px; left: 40px; animation: orb-drift 7s ease-in-out infinite 2s; }
+    @keyframes orb-drift {
+      0%,100% { transform: translate(0,0); }
+      50%      { transform: translate(20px,-24px); }
+    }
+    .login-brand {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: clamp(2rem, 4vw, 3rem);
+      color: #fff;
+      letter-spacing: -1px;
+      margin-bottom: 6px;
+    }
+    .login-brand span { color: var(--accent3); }
+    .login-tagline {
+      font-size: 12px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 40px;
+    }
+    .panel-text {
+      font-size: 15px;
+      color: var(--text2);
+      line-height: 1.8;
+      text-align: center;
+      max-width: 260px;
+    }
+    .panel-text strong { color: var(--accent3); font-weight: 600; }
+
+    /* ── Right panel ── */
+    .login-right {
+      width: 480px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 40px;
+      background: var(--bg);
+      gap: 0;
+    }
+
+    .login-form-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+      text-align: center;
+    }
+    .login-form-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 32px;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    /* Listening orb */
+    .listen-orb-wrap {
+      position: relative;
+      width: 100px; height: 100px;
+      margin: 0 auto 24px;
+    }
+    .listen-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2px solid var(--accent2);
+      opacity: 0;
+    }
+    .listen-ring.r1 { animation: orb-ring 2.2s ease-out infinite 0s; }
+    .listen-ring.r2 { animation: orb-ring 2.2s ease-out infinite 0.7s; }
+    .listen-ring.r3 { animation: orb-ring 2.2s ease-out infinite 1.4s; }
+    @keyframes orb-ring {
+      0%   { transform: scale(0.85); opacity: 0.7; }
+      100% { transform: scale(1.8);  opacity: 0; }
+    }
+    .listen-orb-wrap.idle .listen-ring { animation-play-state: paused; opacity: 0; }
+    .listen-core {
+      position: absolute;
+      inset: 10px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.3s;
+    }
+    .listen-orb-wrap.active .listen-core {
+      background: var(--accent);
+      border-color: var(--accent2);
+      box-shadow: 0 0 32px rgba(109,40,217,0.6);
+    }
+    .listen-icon { font-size: 30px; }
+
+    #listen-status {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 16px;
+      min-height: 18px;
+      transition: color 0.3s;
+      text-align: center;
+    }
+    #listen-status.active   { color: var(--green); }
+    #listen-status.speaking { color: var(--accent3); }
+
+    /* Heard text display */
+    #heard-display {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--muted);
+      text-align: center;
+      min-height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.3s, color 0.3s;
+      font-style: italic;
+      margin-bottom: 16px;
+    }
+    #heard-display.listening { border-color: var(--green); color: var(--text); font-style: normal; }
+    #heard-display.has-value { border-color: var(--accent2); color: var(--text); font-style: normal; font-size: 18px; font-weight: 700; }
+
+    /* Password input */
+    #password-wrap {
+      display: none;
+      width: 100%;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    #password-wrap.show { display: flex; }
+    #password-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      font-size: 16px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.3s;
+      box-sizing: border-box;
+    }
+    #password-input:focus { border-color: var(--accent2); }
+    #password-input::placeholder { color: var(--muted); }
+    #password-submit {
+      width: 100%;
+      padding: 14px;
+      background: var(--accent);
+      border: none;
+      border-radius: var(--radius);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      letter-spacing: 0.5px;
+    }
+    #password-submit:hover { background: var(--accent2); }
+
+    /* Manual action buttons */
+    .manual-btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 16px;
+      width: 100%;
+    }
+    .manual-btn {
+      flex: 1;
+      min-width: 90px;
+      padding: 11px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text2);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s;
+      letter-spacing: 0.3px;
+    }
+    .manual-btn:hover { border-color: var(--accent2); color: var(--text); background: var(--card); }
+    .manual-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .manual-btn.primary:hover { background: var(--accent2); border-color: var(--accent2); }
+
+    /* Manual username input */
+    #username-wrap {
+      display: none;
+      width: 100%;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    #username-wrap.show { display: flex; }
+    #username-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      font-size: 16px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.3s;
+      box-sizing: border-box;
+    }
+    #username-input:focus { border-color: var(--accent2); }
+    #username-input::placeholder { color: var(--muted); }
+
+    /* Voice hint chips */
+    .voice-hints {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 12px;
+    }
+    .hint-chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .hint-chip span { color: var(--accent3); font-weight: 600; }
+    .divider {
+      width: 100%; text-align: center; font-size: 11px;
+      color: var(--muted); letter-spacing: 2px;
+      text-transform: uppercase; margin: 14px 0 6px;
+      position: relative;
+    }
+    .divider::before, .divider::after {
+      content: ''; position: absolute; top: 50%;
+      width: 38%; height: 1px; background: var(--border);
+    }
+    .divider::before { left: 0; }
+    .divider::after  { right: 0; }
+
+    #error-msg {
+      font-size: 13px;
+      color: #f87171;
+      text-align: center;
+      min-height: 18px;
+      margin-bottom: 8px;
+    }
+
+    @media (max-width: 700px) {
+      .login-left  { display: none; }
+      .login-right { width: 100%; padding: 40px 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stars-bg"></div>
+
+  <div class="login-wrap">
+    <!-- Left branding -->
+    <div class="login-left">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+      <div class="login-brand">Vision <span>Way</span></div>
+      <div class="login-tagline">Learn Beyond Sight</div>
+      <p class="panel-text">
+        <strong>Voice-first learning</strong> for everyone.<br/>
+        Just speak — Owly guides you<br/>through every step.
+      </p>
+    </div>
+
+    <!-- Right voice panel -->
+    <div class="login-right">
+      <p class="login-form-title" id="form-title">Welcome</p>
+      <p class="login-form-sub" id="form-sub">Owly is getting ready...</p>
+
+      <div class="listen-orb-wrap idle" id="listen-orb" aria-hidden="true">
+        <div class="listen-ring r1"></div>
+        <div class="listen-ring r2"></div>
+        <div class="listen-ring r3"></div>
+        <div class="listen-core">
+          <span class="listen-icon">🎙</span>
+        </div>
+      </div>
+
+      <div id="listen-status" aria-live="polite"></div>
+
+      <div id="heard-display" aria-live="polite" aria-label="Voice input">
+        Listening...
+      </div>
+
+      <div id="password-wrap">
+        <input id="password-input" type="password" placeholder="Enter password" autocomplete="current-password" aria-label="Password"/>
+        <button id="password-submit">Continue</button>
+      </div>
+
+      <div id="error-msg" aria-live="polite"></div>
+
+      <!-- Manual tap buttons -->
+      <div class="divider" id="divider-or">or tap to choose</div>
+      <div class="manual-btns" id="manual-intent-btns">
+        <button class="manual-btn primary" onclick="manualIntent('register')">Register</button>
+        <button class="manual-btn" onclick="manualIntent('login')">Login</button>
+        <button class="manual-btn" onclick="continueAsGuest()">Guest</button>
+      </div>
+
+      <!-- Manual username input (shown after tap) -->
+      <div id="username-wrap">
+        <input id="username-input" type="text" placeholder="Enter your username" autocomplete="username" aria-label="Username"/>
+        <button id="username-submit" class="manual-btn primary">Continue</button>
+      </div>
+
+      <div class="voice-hints" id="voice-hints">
+        <div class="hint-chip">Say <span>"register"</span></div>
+        <div class="hint-chip">Say <span>"login"</span></div>
+        <div class="hint-chip">Say <span>"guest"</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/waveform.js"></script>
+  <script src="js/owly.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/voice.js"></script>
+
+  <script>
+    // ── State ────────────────────────────────────────────────────────────────
+    let flow     = null;   // 'register' | 'login' | 'guest'
+    let username = '';
+    let phase    = 'intent'; // intent | username | password | confirm
+
+    // ── DOM refs ─────────────────────────────────────────────────────────────
+    const orb       = document.getElementById('listen-orb');
+    const status    = document.getElementById('listen-status');
+    const display   = document.getElementById('heard-display');
+    const pwWrap    = document.getElementById('password-wrap');
+    const pwInput   = document.getElementById('password-input');
+    const pwSubmit  = document.getElementById('password-submit');
+    const errMsg    = document.getElementById('error-msg');
+    const formTitle = document.getElementById('form-title');
+    const formSub   = document.getElementById('form-sub');
+    const hints     = document.getElementById('voice-hints');
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+    function setOrb(state) { orb.className = 'listen-orb-wrap ' + state; }
+    function setStatus(text, cls = '') { status.textContent = text; status.className = cls; }
+    function setDisplay(text, cls = '') { display.textContent = text; display.className = cls; }
+    function setError(text) { errMsg.textContent = text; }
+
+    function listenOnce(ms = 8000) {
+      setOrb('active');
+      setStatus('Listening...', 'active');
+      return Voice.listenOnce(ms).finally(() => {
+        setOrb('idle');
+        setStatus('');
+      });
+    }
+
+    // ── Manual tap handlers ───────────────────────────────────────────────────
+    function manualIntent(choice) {
+      flow = choice;
+      document.getElementById('manual-intent-btns').style.display = 'none';
+      document.getElementById('divider-or').style.display = 'none';
+      document.getElementById('voice-hints').style.display = 'none';
+      const usernameWrap = document.getElementById('username-wrap');
+      usernameWrap.classList.add('show');
+      document.getElementById('username-input').focus();
+      formTitle.textContent = choice === 'register' ? 'Create Account' : 'Sign In';
+      formSub.textContent   = 'Type your username below.';
+      setDisplay('', '');
+      window.Owly?.say(choice === 'register' ? 'Register. Type your username.' : 'Login. Type your username.');
+    }
+
+    document.getElementById('username-submit').addEventListener('click', submitUsername);
+    document.getElementById('username-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') submitUsername();
+    });
+
+    function submitUsername() {
+      const val = document.getElementById('username-input').value.trim();
+      if (!val || val.length < 2) { setError('Please enter a username.'); return; }
+      setError('');
+      username = val.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+      document.getElementById('username-wrap').classList.remove('show');
+      setDisplay(username, 'has-value');
+      window.Owly?.say(`${username}. Now enter your password.`, () => askPassword());
+    }
+
+    // ── Phase 1: intent ───────────────────────────────────────────────────────
+    function askIntent() {
+      phase = 'intent';
+      formTitle.textContent = 'Welcome';
+      formSub.textContent   = 'Say register, login, or guest.';
+      hints.style.display   = 'flex';
+      pwWrap.classList.remove('show');
+      setDisplay('Listening for your choice...', 'listening');
+      setError('');
+
+      listenOnce(10000).then(heard => {
+        if (!heard) { window.Owly?.say("Say register, login, or guest.", () => askIntent()); return; }
+        const h = heard.toLowerCase();
+        if (h.includes('register') || h.includes('sign up') || h.includes('create')) {
+          flow = 'register';
+          window.Owly?.say("Register. Say your username.", () => askUsername());
+        } else if (h.includes('login') || h.includes('log in') || h.includes('sign in')) {
+          flow = 'login';
+          window.Owly?.say("Login. Say your username.", () => askUsername());
+        } else if (h.includes('guest') || h.includes('skip')) {
+          continueAsGuest();
+        } else {
+          window.Owly?.say("Say register, login, or guest.", () => askIntent());
+        }
+      });
+    }
+
+    // ── Phase 2: username ─────────────────────────────────────────────────────
+    function askUsername() {
+      phase = 'username';
+      hints.style.display = 'none';
+      formTitle.textContent = flow === 'register' ? 'Create Account' : 'Sign In';
+      formSub.textContent   = 'Say your username.';
+      setDisplay('Say your username...', 'listening');
+
+      listenOnce(8000).then(heard => {
+        if (!heard || heard.length < 2) {
+          window.Owly?.say("Didn't catch that. Say your username.", () => askUsername());
+          return;
+        }
+        username = heard.split(' ')
+          .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+        setDisplay(username, 'has-value');
+        window.Owly?.say(`${username}. Now enter your password.`, () => askPassword());
+      });
+    }
+
+    // ── Phase 3: password (typed) ─────────────────────────────────────────────
+    function askPassword() {
+      phase = 'password';
+      formSub.textContent = 'Type your password below.';
+      pwWrap.classList.add('show');
+      pwInput.value = '';
+      pwInput.focus();
+      setOrb('idle');
+      setStatus('');
+    }
+
+    pwSubmit.addEventListener('click', submitPassword);
+    pwInput.addEventListener('keydown', e => { if (e.key === 'Enter') submitPassword(); });
+
+    async function submitPassword() {
+      const pw = pwInput.value.trim();
+      if (!pw) { setError('Password cannot be empty.'); return; }
+      setError('');
+      pwWrap.classList.remove('show');
+      setStatus('Processing...', 'speaking');
+
+      if (flow === 'register') {
+        await doRegister(username, pw);
+      } else {
+        await doLogin(username, pw);
+      }
+    }
+
+    // ── API calls ─────────────────────────────────────────────────────────────
+    function goToModeSelect(name, greeting) {
+      sessionStorage.setItem('vw_login_greeting', greeting || `Welcome, ${name}.`);
+      VW.navigate('mode-select.html');
+    }
+
+    async function doRegister(name, password) {
+      const result = await API.register(name, password);
+      if (!result) {
+        VW.state.user = { name, mode: null };
+        VW.save();
+        goToModeSelect(name, `Account created. Welcome, ${name}.`);
+        return;
+      }
+      if (!result.ok) {
+        const msg = result.data?.error === 'Username already taken'
+          ? "That username is taken. Say a different one."
+          : "Registration failed. Try again.";
+        setError(result.data?.error || 'Error');
+        window.Owly?.say(msg, () => askUsername());
+        return;
+      }
+      VW.state.user = result.data.user;
+      VW.save();
+      goToModeSelect(name, `Account created. Welcome, ${name}.`);
+    }
+
+    async function doLogin(name, password) {
+      const result = await API.login(name, password);
+      if (!result) {
+        VW.state.user = { name, mode: null };
+        VW.save();
+        goToModeSelect(name, `Welcome back, ${name}.`);
+        return;
+      }
+      if (!result.ok) {
+        const msg = result.status === 404
+          ? "User not found. Say register to create an account."
+          : "Wrong password. Try again.";
+        setError(result.data?.error || 'Error');
+        if (result.status === 404) {
+          window.Owly?.say(msg, () => askIntent());
+        } else {
+          window.Owly?.say(msg, () => askPassword());
+        }
+        return;
+      }
+      VW.state.user = result.data.user;
+      VW.save();
+      goToModeSelect(name, `Welcome back, ${name}.`);
+    }
+
+    async function continueAsGuest() {
+      setStatus('Continuing as guest...', 'speaking');
+      const result = await API.login('Guest');
+      VW.state.user = result?.data?.user || { name: 'Guest', mode: null };
+      VW.save();
+      goToModeSelect('Guest', 'Continuing as guest.');
+    }
+
+    // ── Boot ──────────────────────────────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', () => {
+      // Hide heard-display until voice is actually listening
+      setDisplay('', '');
+      setStatus('');
+
+      let booted = false;
+
+      function bootOwly() {
+        if (booted) return;
+        booted = true;
+        setStatus('Speaking...', 'speaking');
+        // Don't show heard-display while Owly is talking — wait until askIntent
+        window.Owly?.say(
+          "Hi, I'm Owly, your guide. Say register to create an account, login if you have one, or guest to explore.",
+          () => askIntent()
+        );
+      }
+
+      // Wait for fly-in to complete before speaking (~1.8s)
+      const synth = window.speechSynthesis;
+      const tryBoot = () => setTimeout(bootOwly, 1800);
+      if (synth.getVoices().length > 0) {
+        tryBoot();
+      } else {
+        synth.onvoiceschanged = () => { synth.onvoiceschanged = null; tryBoot(); };
+        setTimeout(bootOwly, 3200); // hard fallback
+      }
+    });
+  </script>
+</body>
+</html>

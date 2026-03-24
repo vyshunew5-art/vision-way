@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Scan & Read – Vision Way</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    .sr-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      width: 100%; max-width: 480px;
+      display: flex; flex-direction: column; align-items: center; gap: 16px;
+    }
+    #camera-wrap {
+      width: 100%; max-width: 420px;
+      aspect-ratio: 4/3;
+      background: #0a0a18;
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      position: relative;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #camera-wrap.active { border-color: var(--accent2); }
+    #camera-video { width: 100%; height: 100%; object-fit: cover; display: none; }
+    #camera-canvas { display: none; }
+    #camera-preview {
+      width: 100%; height: 100%; object-fit: contain; display: none;
+      border-radius: var(--radius);
+    }
+    .cam-placeholder { color: var(--muted); font-size: 13px; text-align: center; padding: 20px; }
+    .cam-placeholder .cam-icon { font-size: 48px; margin-bottom: 8px; }
+
+    /* Scan line animation */
+    .scan-line {
+      position: absolute; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent3), transparent);
+      top: 0; display: none;
+      animation: scan-sweep 1.8s ease-in-out infinite;
+    }
+    @keyframes scan-sweep {
+      0%   { top: 0%; opacity: 1; }
+      100% { top: 100%; opacity: 0.3; }
+    }
+    #camera-wrap.scanning .scan-line { display: block; }
+
+    .sr-controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; width: 100%; }
+    .sr-controls .btn { max-width: 180px; font-size: 14px; min-height: 46px; }
+
+    #extracted-text {
+      width: 100%; max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      font-size: 14px; line-height: 1.8;
+      color: var(--text2);
+      min-height: 80px;
+      max-height: 200px;
+      overflow-y: auto;
+      display: none;
+      text-align: left;
+      white-space: pre-wrap;
+    }
+    #extracted-text.show { display: block; }
+    #extracted-text .highlight { background: rgba(167,139,250,0.2); border-radius: 3px; }
+
+    #status-bar {
+      font-size: 13px; color: var(--muted); min-height: 20px;
+      text-align: center; transition: color 0.3s;
+    }
+    #status-bar.active { color: var(--accent3); }
+    #status-bar.ok     { color: var(--green); }
+    #status-bar.err    { color: var(--red); }
+
+    .read-controls {
+      display: none; gap: 8px; flex-wrap: wrap; justify-content: center; width: 100%;
+    }
+    .read-controls.show { display: flex; }
+    .read-controls .btn { max-width: 130px; font-size: 13px; min-height: 42px; padding: 10px 16px; }
+
+    .voice-cmd-hint {
+      font-size: 11px; color: var(--muted); letter-spacing: 1px;
+      text-transform: uppercase; text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="stars-bg"></div>
+  <a id="back-link" href="#" class="nav-back" aria-label="Go back">← Back</a>
+
+  <main class="page" role="main" style="padding-top:80px;gap:16px">
+    <div style="font-size:2.5rem;margin-bottom:4px">📷</div>
+    <h2>Scan &amp; Read</h2>
+    <p style="margin-bottom:8px">Point your camera at any text and I will read it for you.</p>
+
+    <div id="status-bar" aria-live="polite">Tap "Open Camera" or say "start scan"</div>
+
+    <div class="sr-panel">
+      <div id="camera-wrap" aria-label="Camera viewfinder">
+        <div class="cam-placeholder">
+          <div class="cam-icon">📷</div>
+          <div>Camera will appear here</div>
+        </div>
+        <video id="camera-video" autoplay playsinline muted aria-hidden="true"></video>
+        <canvas id="camera-canvas" aria-hidden="true"></canvas>
+        <img id="camera-preview" alt="Captured document"/>
+        <div class="scan-line" aria-hidden="true"></div>
+      </div>
+
+      <div class="sr-controls">
+        <button class="btn btn-primary" id="btn-open-cam" onclick="openCamera()" aria-label="Open camera">Open Camera</button>
+        <button class="btn btn-secondary" id="btn-capture" onclick="captureImage()" disabled aria-label="Capture image">Capture</button>
+        <button class="btn btn-secondary" id="btn-retake" onclick="retake()" style="display:none" aria-label="Retake photo">Retake</button>
+      </div>
+    </div>
+
+    <div id="extracted-text" aria-live="polite" aria-label="Extracted text"></div>
+
+    <div class="read-controls" id="read-controls">
+      <button class="btn btn-primary"   onclick="resumeReading()" id="btn-resume" aria-label="Resume reading">Resume</button>
+      <button class="btn btn-secondary" onclick="pauseReading()"  id="btn-pause"  aria-label="Pause reading">Pause</button>
+      <button class="btn btn-secondary" onclick="repeatReading()" aria-label="Repeat reading">Repeat</button>
+      <button class="btn btn-secondary" onclick="stopReading()"   aria-label="Stop reading">Stop</button>
+    </div>
+
+    <p class="voice-cmd-hint">Say: "start scan" · "repeat" · "pause" · "resume" · "stop"</p>
+  </main>
+
+  <script src="js/app.js"></script>
+  <script src="js/waveform.js"></script>
+  <script src="js/owly.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/voice.js"></script>
+
+  <script>
+    // ── Back link ─────────────────────────────────────────────────────────────
+    (function() {
+      const ref = document.referrer;
+      const link = document.getElementById('back-link');
+      if (ref.includes('child')) link.href = 'child/index.html';
+      else if (ref.includes('adult')) link.href = 'adult/index.html';
+      else link.href = 'mode-select.html';
+    })();
+
+    // ── State ─────────────────────────────────────────────────────────────────
+    let stream = null;
+    let extractedText = '';
+    let readUtterance = null;
+    let readPaused = false;
+    let readStarted = false;
+
+    const video    = document.getElementById('camera-video');
+    const canvas   = document.getElementById('camera-canvas');
+    const preview  = document.getElementById('camera-preview');
+    const camWrap  = document.getElementById('camera-wrap');
+    const btnCap   = document.getElementById('btn-capture');
+    const btnOpen  = document.getElementById('btn-open-cam');
+    const btnRetake= document.getElementById('btn-retake');
+    const textBox  = document.getElementById('extracted-text');
+    const readCtrl = document.getElementById('read-controls');
+    const statusBar= document.getElementById('status-bar');
+
+    function setStatus(msg, cls = '') {
+      statusBar.textContent = msg;
+      statusBar.className = cls;
+    }
+
+    // ── Camera ────────────────────────────────────────────────────────────────
+    async function openCamera() {
+      try {
+        setStatus('Opening camera...', 'active');
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } }
+        });
+        video.srcObject = stream;
+        video.style.display = 'block';
+        camWrap.querySelector('.cam-placeholder').style.display = 'none';
+        camWrap.classList.add('active');
+        btnCap.disabled = false;
+        btnOpen.style.display = 'none';
+        setStatus('Camera ready. Aim at your document and tap Capture.', 'ok');
+        Owly.say('Camera is open. Aim at your document and tap Capture, or say capture.');
+      } catch (e) {
+        setStatus('Camera access denied. Please allow camera permission.', 'err');
+        Owly.say('Camera access was denied. Please allow camera permission in your browser settings.');
+      }
+    }
+
+    function captureImage() {
+      if (!stream) return;
+      canvas.width  = video.videoWidth  || 640;
+      canvas.height = video.videoHeight || 480;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+
+      // Stop camera stream
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+      video.style.display = 'none';
+
+      // Show preview
+      const dataUrl = canvas.toDataURL('image/png');
+      preview.src = dataUrl;
+      preview.style.display = 'block';
+      btnCap.disabled = true;
+      btnRetake.style.display = 'inline-flex';
+      btnOpen.style.display = 'none';
+
+      // Animate scan line
+      camWrap.classList.add('scanning');
+      setStatus('Scanning document...', 'active');
+      Owly.say('Scan complete. Processing your document now.');
+
+      processImage(dataUrl);
+    }
+
+    function retake() {
+      preview.style.display = 'none';
+      preview.src = '';
+      btnRetake.style.display = 'none';
+      btnOpen.style.display = 'inline-flex';
+      camWrap.classList.remove('scanning');
+      textBox.classList.remove('show');
+      readCtrl.classList.remove('show');
+      extractedText = '';
+      setStatus('Tap "Open Camera" to try again.', '');
+      Owly.say('Ready to scan again. Tap Open Camera.');
+    }
+
+    // ── OCR via Tesseract.js (CDN) ────────────────────────────────────────────
+    function processImage(dataUrl) {
+      // Dynamically load Tesseract if not already loaded
+      if (typeof Tesseract === 'undefined') {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        s.onload = () => runOCR(dataUrl);
+        s.onerror = () => {
+          camWrap.classList.remove('scanning');
+          setStatus('OCR library failed to load. Check your connection.', 'err');
+          Owly.say('Could not load the text recognition library. Please check your internet connection.');
+        };
+        document.head.appendChild(s);
+      } else {
+        runOCR(dataUrl);
+      }
+    }
+
+    async function runOCR(dataUrl) {
+      try {
+        setStatus('Reading text from image...', 'active');
+        const result = await Tesseract.recognize(dataUrl, 'eng', {
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              setStatus(`Reading text... ${Math.round(m.progress * 100)}%`, 'active');
+            }
+          }
+        });
+
+        camWrap.classList.remove('scanning');
+        extractedText = result.data.text.trim();
+
+        if (!extractedText) {
+          setStatus('No text found. Try a clearer image.', 'err');
+          Owly.say('I could not find any text in that image. Please try again with a clearer photo.');
+          return;
+        }
+
+        textBox.textContent = extractedText;
+        textBox.classList.add('show');
+        readCtrl.classList.add('show');
+        setStatus('Scan complete. Ready to read.', 'ok');
+
+        Owly.say('Scan complete. Starting to read your content.', () => {
+          startReading();
+        });
+
+      } catch (e) {
+        camWrap.classList.remove('scanning');
+        setStatus('Text recognition failed. Please try again.', 'err');
+        Owly.say('Text recognition failed. Please try again with a clearer image.');
+      }
+    }
+
+    // ── Reading ───────────────────────────────────────────────────────────────
+    function startReading() {
+      if (!extractedText) return;
+      readStarted = true;
+      readPaused  = false;
+      const synth = window.speechSynthesis;
+      synth.cancel();
+
+      readUtterance = new SpeechSynthesisUtterance(extractedText);
+      readUtterance.rate   = 0.92;
+      readUtterance.pitch  = 1.0;
+      readUtterance.volume = 1;
+
+      let ended = false;
+      const finish = () => {
+        if (ended) return; ended = true;
+        Waveform.setListening(false);
+        setStatus('Reading complete.', 'ok');
+        Owly.say('Reading complete. Say repeat to hear it again.');
+      };
+
+      Waveform.setListening(true);
+      readUtterance.onend   = finish;
+      readUtterance.onerror = finish;
+      synth.speak(readUtterance);
+      setStatus('Reading aloud...', 'active');
+      // Safety: force-finish if speech stalls
+      setTimeout(finish, Math.max(8000, extractedText.length * 70));
+    }
+
+    function pauseReading() {
+      if (window.speechSynthesis.speaking) {
+        window.speechSynthesis.pause();
+        readPaused = true;
+        Waveform.setListening(false);
+        setStatus('Paused.', '');
+        Owly.say('Paused. Say resume to continue.');
+      }
+    }
+
+    function resumeReading() {
+      if (readPaused) {
+        window.speechSynthesis.resume();
+        readPaused = false;
+        Waveform.setListening(true);
+        setStatus('Reading aloud...', 'active');
+      } else if (extractedText) {
+        startReading();
+      }
+    }
+
+    function repeatReading() {
+      window.speechSynthesis.cancel();
+      readPaused = false;
+      if (extractedText) startReading();
+    }
+
+    function stopReading() {
+      window.speechSynthesis.cancel();
+      readPaused  = false;
+      readStarted = false;
+      Waveform.setListening(false);
+      setStatus('Stopped.', '');
+      Owly.say('Stopped. Say start scan to scan another document.');
+    }
+
+    // ── Voice commands ────────────────────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', () => {
+      // Set back link from sessionStorage mode
+      const mode = VW.state.user?.mode;
+      if (mode === 'child') document.getElementById('back-link').href = 'child/index.html';
+      else if (mode === 'adult') document.getElementById('back-link').href = 'adult/index.html';
+
+      setTimeout(() => {
+        Owly.say('Scan and Read. Tap to scan your document, or say start scan.');
+      }, 600);
+
+      Voice.init(null, (cmd) => {
+        if (cmd.includes('start scan') || cmd.includes('open camera') || cmd.includes('scan')) openCamera();
+        else if (cmd.includes('capture') || cmd.includes('take photo')) captureImage();
+        else if (cmd.includes('retake') || cmd.includes('try again')) retake();
+        else if (cmd.includes('pause'))  pauseReading();
+        else if (cmd.includes('resume') || cmd.includes('continue')) resumeReading();
+        else if (cmd.includes('repeat') || cmd.includes('again'))    repeatReading();
+        else if (cmd.includes('stop'))   stopReading();
+      });
+      Voice.start();
+    });
+  </script>
+</body>
+</html>
